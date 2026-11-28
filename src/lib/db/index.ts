@@ -61,7 +61,48 @@ CREATE TABLE IF NOT EXISTS jobs (
   ended_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS jobs_book ON jobs(book_id);
+CREATE TABLE IF NOT EXISTS assets (
+  id TEXT PRIMARY KEY,
+  book_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS assets_book ON assets(book_id);
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  credits INTEGER NOT NULL DEFAULT 0,
+  is_admin INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
 `;
+
+/** v1 DB에 v2 열을 더한다 (없을 때만) */
+const ADD_COLUMNS: [string, string, string][] = [
+  ["books", "layout_json", "TEXT"],
+  ["books", "source", "TEXT NOT NULL DEFAULT 'ai'"],
+  ["books", "owner_id", "TEXT NOT NULL DEFAULT ''"],
+  ["chapters", "part", "TEXT NOT NULL DEFAULT ''"],
+  ["chapters", "role", "TEXT NOT NULL DEFAULT 'body'"],
+  ["chapters", "source_file", "TEXT NOT NULL DEFAULT ''"],
+];
+
+function migrate(sqlite: Database.Database) {
+  for (const [table, col, def] of ADD_COLUMNS) {
+    const cols = sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some((c) => c.name === col)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  }
+  sqlite.exec("CREATE INDEX IF NOT EXISTS books_owner ON books(owner_id)");
+}
 
 type DB = BetterSQLite3Database<typeof schema>;
 const g = globalThis as unknown as { __makeebookDb?: DB };
@@ -71,6 +112,7 @@ function open(): DB {
   const sqlite = new Database(path.join(DATA_DIR, "makeebook.db"));
   sqlite.pragma("journal_mode = WAL");
   sqlite.exec(DDL);
+  migrate(sqlite);
   // 서버가 생성 도중 꺼졌다면 "진행 중"으로 남은 작업을 정리한다 (작업 큐는 메모리에 있으므로 재시작 시 사라진다)
   if (process.env.NEXT_PHASE === "phase-production-build") return drizzle(sqlite, { schema });
   const t = Date.now();

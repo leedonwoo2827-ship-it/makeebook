@@ -43,3 +43,5 @@ next-env.d.ts
 # makeebook local data & tools
 /data/
 /tools/
+/_context/
+/scripts/tmp/

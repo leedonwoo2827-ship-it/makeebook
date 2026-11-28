@@ -22,6 +22,12 @@ export const books = sqliteTable("books", {
   coverColor: text("cover_color").notNull().default(""),
   metadataJson: text("metadata_json"),
   lastExportJson: text("last_export_json"),
+  /** 조판 설정 JSON (테마·판형·인쇄 옵션·정답 배치) — src/lib/typeset/layout.ts */
+  layoutJson: text("layout_json"),
+  /** ai: 앱 안에서 집필 / import: 외부 원고 가져오기 */
+  source: text("source").notNull().default("ai"),
+  /** 호스팅 모드에서 책 주인 (로컬은 빈 값) */
+  ownerId: text("owner_id").notNull().default(""),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
@@ -36,7 +42,40 @@ export const chapters = sqliteTable("chapters", {
   recap: text("recap").notNull().default(""),
   status: text("status").notNull().default("pending"), // pending | writing | done | error
   error: text("error"),
+  /** 부·과목 이름 (같은 값이 이어지면 한 부로 묶는다) */
+  part: text("part").notNull().default(""),
+  /** front | body | answers | appendix */
+  role: text("role").notNull().default("body"),
+  /** 가져온 원본 파일 이름 */
+  sourceFile: text("source_file").notNull().default(""),
   updatedAt: integer("updated_at").notNull(),
+});
+
+/** 책에 들어가는 그림 파일. 실제 파일은 data/books/{bookId}/assets/{name} */
+export const assets = sqliteTable("assets", {
+  id: text("id").primaryKey(),
+  bookId: text("book_id").notNull(),
+  name: text("name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** 호스팅 모드 회원 */
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull(),
+  name: text("name").notNull().default(""),
+  passwordHash: text("password_hash").notNull(),
+  credits: integer("credits").notNull().default(0),
+  isAdmin: integer("is_admin").notNull().default(0),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const sessions = sqliteTable("sessions", {
+  id: text("id").primaryKey(), // 토큰의 sha256
+  userId: text("user_id").notNull(),
+  expiresAt: integer("expires_at").notNull(),
 });
 
 /** AI 호출 1건 = 1행. 2단계(호스팅) 원가 계산의 근거 데이터. */
@@ -60,3 +99,5 @@ export const jobs = sqliteTable("jobs", {
 export type Book = typeof books.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
+export type Asset = typeof assets.$inferSelect;
+export type User = typeof users.$inferSelect;
