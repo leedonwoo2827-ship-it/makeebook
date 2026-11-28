@@ -8,7 +8,7 @@ import { escapeXml as x } from "../mmd/render";
 import { bookDir, fileUrl, nodeModule } from "../paths";
 import { getBrowser } from "../export/browser";
 import { assembleBook, tocHtml, unitHtml, type ChapterLike, type Unit } from "./assemble";
-import { pagedCss, type Target } from "./css";
+import { pagedCss, SCREEN_SCRIPT, type Target } from "./css";
 import type { Layout } from "./layout";
 
 /** 글꼴 파일 위치: file = 로컬 PDF 렌더링, web = 브라우저 미리보기(/fonts 경로) */
@@ -68,6 +68,8 @@ export interface PagedDocInput {
   answersOnly?: boolean;
   /** 호스팅 무료 미리보기: 이 쪽 이후는 흐리게 */
   blurAfter?: number;
+  /** 화면 미리보기용 (회색 바탕·펼침면) */
+  screen?: boolean;
 }
 
 export function buildPagedDoc(input: PagedDocInput): { html: string; hasAnswersDoc: boolean } {
@@ -118,7 +120,11 @@ ${sub ? `<p class="s">${x(sub)}</p>` : book.subtitle ? `<p class="s">${x(book.su
 <style>${pagedCss(layout, target)}${blur}</style>
 <script>
 window.__paged = { pages: 0, done: false };
-window.PagedConfig = { auto: true, after: function (flow) { window.__paged.done = true; window.__paged.total = flow ? flow.total : 0; } };
+window.PagedConfig = { auto: true, after: function (flow) {
+  window.__paged.done = true; window.__paged.total = flow ? flow.total : 0;
+  if (window.__fitPreview) window.__fitPreview();
+} };
+${input.screen ? SCREEN_SCRIPT : ""}
 </script>
 <script src="${pagedScriptSrc(mode)}"></script>
 <script>

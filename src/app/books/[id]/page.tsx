@@ -10,12 +10,14 @@ import { CoverTab } from "@/components/workspace/CoverTab";
 import { MetadataTab } from "@/components/workspace/MetadataTab";
 import { ExportTab } from "@/components/workspace/ExportTab";
 import { LogTab } from "@/components/workspace/LogTab";
+import { TypesetTab } from "@/components/workspace/TypesetTab";
 import type { BookPayload } from "@/lib/api";
 
 const TYPE_LABEL: Record<string, string> = { practical: "실용·자기계발서", exam: "수험·교재 요약서", essay: "에세이·교양", story: "동화·소설" };
 const TABS = [
   { id: "outline", label: "목차" },
   { id: "manuscript", label: "원고" },
+  { id: "typeset", label: "조판" },
   { id: "cover", label: "표지" },
   { id: "metadata", label: "스토어 정보" },
   { id: "export", label: "내보내기" },
@@ -158,6 +160,7 @@ export default function Workspace() {
 
       {tab === "outline" && <OutlineTab data={data} working={working} onData={setData} toast={toast.show} onStart={startWriting} />}
       {tab === "manuscript" && <ManuscriptTab data={data} onData={setData} toast={toast.show} />}
+      {tab === "typeset" && <TypesetTab data={data} onData={setData} toast={toast.show} />}
       {tab === "cover" && <CoverTab data={data} onData={setData} toast={toast.show} />}
       {tab === "metadata" && <MetadataTab data={data} onData={setData} toast={toast.show} />}
       {tab === "export" && <ExportTab data={data} onData={setData} toast={toast.show} />}

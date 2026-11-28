@@ -1,5 +1,7 @@
 import { bookStats, getBook, getChapters, getJobs } from "./books";
 import { queueInfo } from "./pipeline";
+import { exportSteps } from "./export";
+import { parseLayout } from "./typeset/layout";
 
 export function bad(message: string, status = 400) {
   return Response.json({ error: message }, { status });
@@ -17,6 +19,8 @@ export function bookPayload(id: string) {
     queue: queueInfo(id),
     metadata: book.metadataJson ? JSON.parse(book.metadataJson) : null,
     lastExport: book.lastExportJson ? JSON.parse(book.lastExportJson) : null,
+    layout: parseLayout(book.layoutJson, book.type),
+    exportStep: exportSteps.get(id) ?? null,
   };
 }
 

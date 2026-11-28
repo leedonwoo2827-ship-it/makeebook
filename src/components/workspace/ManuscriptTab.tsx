@@ -23,7 +23,11 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
     if (!editing) setDraft(ch?.contentMd ?? "");
   }, [ch?.contentMd, editing]);
 
-  const html = useMemo(() => (ch?.contentMd ? mdToXhtml(ch.contentMd) : ""), [ch?.contentMd]);
+  // 그림 주소(assets/…)를 미리보기 경로로 바꾼다
+  const html = useMemo(
+    () => (ch?.contentMd ? mdToXhtml(ch.contentMd).replace(/src="assets\//g, `src="/api/books/${book.id}/assets/`) : ""),
+    [ch?.contentMd, book.id],
+  );
 
   if (!chapters.length) return <div className="card p-10 text-center text-muted">먼저 목차를 만드세요.</div>;
 

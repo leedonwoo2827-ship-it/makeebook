@@ -5,6 +5,7 @@ import { deleteBook, getBook, updateBook } from "@/lib/books";
 import { COVER_TEMPLATES } from "@/lib/covers";
 import { DATA_DIR } from "@/lib/paths";
 import { queueInfo } from "@/lib/pipeline";
+import { sanitizeLayout } from "@/lib/typeset/layout";
 
 export const runtime = "nodejs";
 type Ctx = { params: Promise<{ id: string }> };
@@ -25,7 +26,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (patch.coverTemplate && !COVER_TEMPLATES[patch.coverTemplate]) return bad("없는 표지 템플릿입니다");
   if (patch.coverColor && !/^#[0-9a-fA-F]{6}$/.test(patch.coverColor)) patch.coverColor = "";
   if (patch.provider && !["claude", "codex"].includes(patch.provider)) return bad("없는 AI입니다");
-  updateBook(id, patch);
+  const full: Record<string, string> = { ...patch };
+  if (body.layout !== undefined) full.layoutJson = JSON.stringify(sanitizeLayout(body.layout, getBook(id)!.type));
+  updateBook(id, full);
   return Response.json(bookPayload(id));
 }
 

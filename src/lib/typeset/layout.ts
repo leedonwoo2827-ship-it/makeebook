@@ -98,3 +98,33 @@ export function parseLayout(json: string | null | undefined, bookType?: string):
 export function spineWidth(pages: number, layout: Layout) {
   return Math.max(3, Math.round(pages * layout.print.paperMmPerPage * 10) / 10);
 }
+
+/** 화면에서 받은 값 검증 (알 수 없는 값은 기본값으로) */
+export function sanitizeLayout(v: unknown, bookType?: string): Layout {
+  const base = defaultLayout(bookType);
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const p = (o.print && typeof o.print === "object" ? o.print : {}) as Record<string, unknown>;
+  const pick = <T extends string>(val: unknown, allowed: readonly T[], d: T): T => (allowed.includes(val as T) ? (val as T) : d);
+  const num = (val: unknown, min: number, max: number, d: number) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
+  };
+  const bool = (val: unknown, d: boolean) => (typeof val === "boolean" ? val : d);
+  return {
+    theme: pick(o.theme, Object.keys(THEMES) as ThemeId[], base.theme),
+    trim: pick(o.trim, Object.keys(TRIMS) as TrimId[], base.trim),
+    bodyFont: pick(o.bodyFont, Object.keys(BODY_FONTS) as BodyFont[], base.bodyFont),
+    fontSize: num(o.fontSize, 8, 14, base.fontSize),
+    lineHeight: num(o.lineHeight, 1.3, 2.2, base.lineHeight),
+    answerMode: pick(o.answerMode, Object.keys(ANSWER_MODES) as AnswerMode[], base.answerMode),
+    tocDepth: o.tocDepth === 2 ? 2 : o.tocDepth === 1 ? 1 : base.tocDepth,
+    runningHead: bool(o.runningHead, base.runningHead),
+    chapterNumbers: bool(o.chapterNumbers, base.chapterNumbers),
+    print: {
+      bleed: bool(p.bleed, base.print.bleed),
+      cropMarks: bool(p.cropMarks, base.print.cropMarks),
+      rectoChapters: bool(p.rectoChapters, base.print.rectoChapters),
+      paperMmPerPage: num(p.paperMmPerPage, 0.03, 0.15, base.print.paperMmPerPage),
+    },
+  };
+}

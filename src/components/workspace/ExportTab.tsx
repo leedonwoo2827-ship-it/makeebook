@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, fmtBytes, useNow } from "@/components/ui";
 import type { ExportResult } from "@/lib/export";
 import type { TabProps } from "./OutlineTab";
 
-const FILE_INFO: Record<string, { label: string; desc: string }> = {
+const FILE_INFO: Record<string, { label: string; desc: string; view?: boolean }> = {
   "store-package.zip": { label: "스토어 패키지 (전체)", desc: "아래 파일을 모두 묶은 zip" },
-  "book.epub": { label: "EPUB 3", desc: "애플북스 · 구글 플레이북 · 교보 퍼플" },
-  "book.pdf": { label: "PDF (A5)", desc: "교보 퍼플 · 구글 플레이북 · 검토용" },
-  "cover.jpg": { label: "표지 JPG", desc: "1600×2560 · 스토어 표지 업로드용" },
+  "book.epub": { label: "EPUB 3", desc: "애플북스 · 구글 플레이북 · 교보 퍼플 전자책" },
+  "ebook.pdf": { label: "전자책 PDF", desc: "표지 포함 · 쪽번호 목차 · 교보 퍼플 · 구글 플레이북", view: true },
+  "print-interior.pdf": { label: "인쇄용 본문 PDF", desc: "재단 여백·재단선 · 좌우 쪽 여백 · POD/인쇄소", view: true },
+  "print-cover.pdf": { label: "인쇄용 표지 전개도", desc: "뒤표지 + 책등 + 앞표지", view: true },
+  "answers.pdf": { label: "정답 및 해설 (별책)", desc: "인쇄용 별책 PDF", view: true },
+  "cover.jpg": { label: "표지 JPG", desc: "1600×2560 · 스토어 표지 업로드용", view: true },
+  "mockup-3d.png": { label: "3D 책 목업", desc: "상세페이지·SNS 홍보용 PNG (투명 배경)", view: true },
   "metadata.txt": { label: "등록 정보", desc: "책 소개 · 키워드 · 분류 · 목차" },
 };
 
@@ -19,8 +23,22 @@ export function ExportTab({ data, onData, toast }: TabProps) {
   const [running, setRunning] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
   const now = useNow(500);
-  const allDone = chapters.length > 0 && chapters.every((c) => c.status === "done");
+  const allDone = chapters.length > 0 && chapters.every((c) => c.contentMd.trim().length > 0);
   const stale = last && last.at < book.updatedAt - 1000;
+
+  // 내보내는 동안 진행 단계를 받아 온다
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(async () => {
+      try {
+        const d = await api<typeof data>(`/api/books/${book.id}`);
+        if (d.exportStep) onData(d);
+      } catch {
+        /* 무시 */
+      }
+    }, 1500);
+    return () => clearInterval(t);
+  }, [running, book.id, onData]);
 
   async function run() {
     setRunning(true);
@@ -42,13 +60,13 @@ export function ExportTab({ data, onData, toast }: TabProps) {
         <div className="flex-1">
           <h3 className="text-[17px] font-bold">스토어 제출 파일 만들기</h3>
           <p className="text-[13.5px] text-muted">
-            표지 JPG → EPUB 3 → A5 PDF → 등록 정보 → EPUBCheck 검증 순서로 만들고 zip으로 묶습니다. 보통 10~30초 걸립니다.
+            표지 → EPUB 3 → 전자책 PDF → 인쇄용 PDF·표지 전개도 → 3D 목업 → EPUBCheck 검증 순서로 만들고 zip으로 묶습니다. 400쪽 기준 1분 안팎입니다. 판형·테마는 &quot;조판&quot; 탭에서 바꿉니다.
           </p>
           {!allDone && <p className="mt-1 text-[13px] font-semibold text-[var(--warn)]">아직 완성되지 않은 장이 있습니다. 지금 내보내면 빈 장이 포함됩니다.</p>}
           {stale && <p className="mt-1 text-[13px] font-semibold text-[var(--warn)]">마지막 내보내기 이후 내용이 바뀌었습니다. 다시 내보내세요.</p>}
         </div>
         <button className="btn btn-primary btn-lg" disabled={running} onClick={run}>
-          {running ? <><span className="spinner" /> 만드는 중… {Math.round((now - startedAt) / 1000)}초</> : last ? "다시 내보내기" : "내보내기"}
+          {running ? <><span className="spinner" /> {data.exportStep ?? "만드는 중"}… {Math.round((now - startedAt) / 1000)}초</> : last ? "다시 내보내기" : "내보내기"}
         </button>
       </div>
 
@@ -57,16 +75,16 @@ export function ExportTab({ data, onData, toast }: TabProps) {
           <section className="card p-6">
             <h3 className="mb-3 text-[15px] font-bold">파일 받기</h3>
             <ul className="divide-y divide-line">
-              {["store-package.zip", "book.epub", "book.pdf", "cover.jpg", "metadata.txt"].map((name) => {
+              {last.files.map(({ name }) => {
                 const f = last.files.find((x) => x.name === name);
-                const info = FILE_INFO[name];
+                const info = FILE_INFO[name] ?? { label: name, desc: "" };
                 return (
                   <li key={name} className="flex items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
                       <div className={`font-bold ${name.endsWith(".zip") ? "text-navy" : "text-ink"}`}>{info.label}</div>
                       <div className="text-[12.5px] text-muted">{info.desc}{f ? ` · ${fmtBytes(f.size)}` : ""}</div>
                     </div>
-                    {(name === "book.pdf" || name === "cover.jpg") && (
+                    {info.view && (
                       <a className="btn btn-ghost btn-sm" href={`/api/books/${book.id}/files/${name}?inline`} target="_blank" rel="noreferrer">보기</a>
                     )}
                     <a className={`btn btn-sm ${name.endsWith(".zip") ? "btn-primary" : "btn-outline"}`} href={`/api/books/${book.id}/files/${name}`}>받기</a>
@@ -74,6 +92,12 @@ export function ExportTab({ data, onData, toast }: TabProps) {
                 );
               })}
             </ul>
+            {last.print && (
+              <p className="mt-3 rounded-lg bg-bg p-3 text-[12.5px] text-ink">
+                {last.print.trim} · 인쇄 본문 <b>{last.print.pages}쪽</b> · 전자책 PDF {last.print.ebookPages}쪽
+                {last.print.answersPages ? ` · 정답 별책 ${last.print.answersPages}쪽` : ""} · 책등 {last.print.spineMm}mm
+              </p>
+            )}
             <p className="mt-3 text-[12px] text-muted">
               파일 위치: data/books/{book.id}/out/ · 마지막 내보내기 {new Date(last.at).toLocaleString("ko-KR")}
             </p>

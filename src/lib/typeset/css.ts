@@ -4,7 +4,7 @@
  */
 import { TRIMS, type Layout, type ThemeId } from "./layout";
 
-export type Target = "ebook" | "print" | "preview";
+export type Target = "ebook" | "print";
 
 interface ThemeVars {
   head: string; // 제목 글꼴
@@ -189,21 +189,35 @@ section.answers-section { page: chapter; break-before: ${print && l.print.rectoC
 .colophon p { text-indent: 0; text-align: left; }
 .colophon .t { font-weight: 700; font-size: 10pt; }
 
-${
-  target === "preview"
-    ? `
-@media screen {
-  body { background: #e5e7eb; }
-  .pagedjs_pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 0; padding: 20px 0; }
-  .pagedjs_page { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
-  .pagedjs_left_page { margin-left: 10px; }
-  .pagedjs_right_page { margin-right: 10px; }
-  .pagedjs_first_page { margin-left: calc(50% - (var(--pagedjs-width) / 2) + 10px); }
-}`
-    : ""
-}
 `;
 }
+
+/**
+ * 화면 미리보기: 회색 바탕 + (인쇄용이면) 두 쪽 펼침, 창 너비에 맞춰 축소.
+ * Paged.js가 스타일시트를 다시 처리하며 화면용 규칙을 버리므로 조판이 끝난 뒤 스크립트로 넣는다.
+ */
+export const SCREEN_SCRIPT = `
+window.__fitPreview = function () {
+  if (!document.getElementById('mk-screen')) {
+    var st = document.createElement('style');
+    st.id = 'mk-screen';
+    st.textContent = 'html,body{background:#e5e7eb!important;margin:0}' +
+      '.pagedjs_pages{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;margin:0 auto!important;padding:16px 0;row-gap:16px;align-items:flex-start}' +
+      '.pagedjs_page{flex:none;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18);margin-top:0!important;margin-bottom:0!important}';
+    document.head.appendChild(st);
+  }
+  var pages = document.querySelector('.pagedjs_pages');
+  var first = document.querySelector('.pagedjs_page');
+  if (!pages || !first) return;
+  var w = first.offsetWidth;
+  var spread = document.documentElement.classList.contains('mode-print') && window.innerWidth > 700;
+  var total = spread ? w * 2 : w;
+  pages.style.width = (total + 4) + 'px';
+  first.style.marginLeft = spread && first.classList.contains('pagedjs_right_page') ? w + 'px' : '0';
+  pages.style.zoom = Math.min(1, (window.innerWidth - 28) / total);
+};
+window.addEventListener('resize', function () { window.__fitPreview && window.__fitPreview(); });
+`;
 
 /** EPUB용 CSS — 글꼴은 리더 앱 기본값을 따르고 모양만 맞춘다 */
 export function epubCss(l: Layout): string {

@@ -92,6 +92,32 @@ h1, h2, h3 { color: var(--ink); letter-spacing: -0.01em; }
 .prose-book th { background: #eef1f6; }
 .prose-book hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
 .prose-book code { background: #f1f3f6; padding: .1em .3em; border-radius: 4px; font-size: .92em; }
+.prose-book figure { margin: 1.2em 0; text-align: center; }
+.prose-book figure img { max-width: 100%; display: inline-block; }
+.prose-book figcaption { font-size: .85em; color: var(--muted); margin-top: .4em; }
+.prose-book .img-missing { color: var(--err); font-size: .9em; }
+.prose-book .box { margin: 1.2em 0; padding: .8em 1em; border-radius: 8px; }
+.prose-book .box > :last-child { margin-bottom: 0; }
+.prose-book .box-title { font-weight: 800; margin-bottom: .3em; }
+.prose-book .box-tip { background: #f5f8fd; border: 1px solid #2563eb; }
+.prose-book .box-tip .box-title { color: #2563eb; }
+.prose-book .box-warn { background: #fff7ed; border-left: 4px solid #ea580c; }
+.prose-book .box-warn .box-title { color: #ea580c; }
+.prose-book .box-note { background: #f9fafb; border: 1px dashed #9ca3af; }
+.prose-book .box-example { border: 1px solid var(--navy); }
+.prose-book .q { margin: 0 0 1.3em; }
+.prose-book .q-stem { display: flex; gap: .4em; }
+.prose-book .q-no, .prose-book .ans-no { font-weight: 800; min-width: 1.8em; color: var(--ink); text-decoration: none; }
+.prose-book .q-text { flex: 1; }
+.prose-book .q-text p { margin-bottom: .4em; }
+.prose-book .q-choices { list-style: none; margin: .2em 0 0 2.2em; padding: 0; }
+.prose-book .q-choices li { display: flex; gap: .4em; margin-bottom: .15em; }
+.prose-book .q-extra { margin-left: 2.2em; }
+.prose-book .ans { margin: 0 0 1.1em; }
+.prose-book .ans-head { display: flex; flex-wrap: wrap; gap: .5em; align-items: baseline; }
+.prose-book .ans-key { font-weight: 800; color: var(--navy); }
+.prose-book .ans-tags { font-size: .8em; color: var(--muted); }
+.prose-book .ans-body { margin-left: 2.2em; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
