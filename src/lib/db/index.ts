@@ -71,6 +71,14 @@ function open(): DB {
   const sqlite = new Database(path.join(DATA_DIR, "makeebook.db"));
   sqlite.pragma("journal_mode = WAL");
   sqlite.exec(DDL);
+  // 서버가 생성 도중 꺼졌다면 "진행 중"으로 남은 작업을 정리한다 (작업 큐는 메모리에 있으므로 재시작 시 사라진다)
+  if (process.env.NEXT_PHASE === "phase-production-build") return drizzle(sqlite, { schema });
+  const t = Date.now();
+  sqlite.prepare("UPDATE chapters SET status='pending', updated_at=? WHERE status='writing'").run(t);
+  sqlite.prepare("UPDATE jobs SET status='error', error='서버 재시작으로 중단됨', ended_at=? WHERE status='running'").run(t);
+  sqlite
+    .prepare("UPDATE books SET status='error', error='서버가 재시작되어 생성이 중단되었습니다. 다시 시작하세요.', updated_at=? WHERE status IN ('outlining','writing')")
+    .run(t);
   return drizzle(sqlite, { schema });
 }
 

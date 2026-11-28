@@ -15,7 +15,7 @@ export const PROVIDER_MODELS: Record<ProviderId, { value: string; label: string 
   claude: [
     { value: "sonnet", label: "Sonnet (균형, 기본)" },
     { value: "opus", label: "Opus (최고 품질, 사용량 많이 씀)" },
-    { value: "haiku", label: "Haiku (빠름·가벼움)" },
+    { value: "haiku", label: "Haiku (가벼움 — 실측상 Sonnet보다 크게 싸지 않음)" },
   ],
   codex: [{ value: "", label: "Codex 기본 모델" }],
 };

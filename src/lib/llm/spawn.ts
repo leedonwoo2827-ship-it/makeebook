@@ -55,7 +55,10 @@ export function resolveCli(name: "claude" | "codex"): { cmd: string; prefix: str
   const envBin = process.env[name === "claude" ? "CLAUDE_BIN" : "CODEX_BIN"];
   if (envBin) return { cmd: envBin, prefix: [] };
   if (process.platform === "win32") {
-    const npmRoot = path.join(process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"), "npm", "node_modules");
+    // 빌드 시 파일 추적(nft)이 사용자 폴더 전체를 훑지 않도록 경로를 런타임에만 계산한다
+    const envKey = ["APP", "DATA"].join("");
+    const appData = process.env[envKey] ?? [os.homedir(), "AppData", "Roaming"].join(path.sep);
+    const npmRoot = [appData, "npm", "node_modules"].join(path.sep);
     if (name === "claude") {
       const exe = path.join(npmRoot, "@anthropic-ai", "claude-code", "bin", "claude.exe");
       if (fs.existsSync(exe)) return { cmd: exe, prefix: [] };
