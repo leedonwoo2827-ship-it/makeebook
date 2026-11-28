@@ -1,6 +1,7 @@
 import { Marked } from "marked";
 
-const marked = new Marked({ gfm: true, breaks: false });
+// breaks: 한 줄 바꿈도 줄바꿈으로 (보기 ①②③④, 동화·시 행갈이 보존)
+const marked = new Marked({ gfm: true, breaks: true });
 
 const NAMED: Record<string, string> = {
   nbsp: "&#160;", middot: "&#183;", hellip: "&#8230;", mdash: "&#8212;", ndash: "&#8211;",

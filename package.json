@@ -1,12 +1,16 @@
 {
-  "name": "261128-makeebook",
+  "name": "makeebook",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3210",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "start": "next start -p 3210",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "setup:tools": "node scripts/setup-tools.mjs",
+    "setup": "npx playwright install chromium && node scripts/setup-tools.mjs",
+    "smoke:export": "tsx scripts/smoke-export.mts"
   },
   "dependencies": {
     "@fontsource/noto-serif-kr": "^5.3.1",

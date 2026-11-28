@@ -143,13 +143,15 @@ async function writeMetadata(bookId: string) {
   if (!book) return;
   const provider = getProvider(book.provider);
   emit(bookId, "스토어 소개글 쓰는 중");
-  const jobId = startJob({ bookId, type: "metadata", chapterIdx: null, provider: provider.id, model: book.model });
+  // 소개글은 요약 작업이라 가벼운 모델로 충분하다 (실측: Sonnet으로 하면 책 전체 비용의 약 40%)
+  const model = provider.id === "claude" ? "haiku" : book.model;
+  const jobId = startJob({ bookId, type: "metadata", chapterIdx: null, provider: provider.id, model });
   try {
     const r = await provider.generateJson<MetadataOut>({
       system: systemPrompt(book.type as BookType),
       prompt: metadataPrompt(book, getChapters(bookId)),
       schema: METADATA_SCHEMA,
-      model: book.model,
+      model,
     });
     updateBook(bookId, { metadataJson: JSON.stringify(r.json) });
     finishJob(jobId, { status: "done", model: r.model, durationMs: r.durationMs, ...r.usage });
