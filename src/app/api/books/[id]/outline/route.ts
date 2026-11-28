@@ -1,3 +1,4 @@
+import { guardBook } from "@/lib/guard";
 import { bad, bookPayload } from "@/lib/api";
 import { getBook, replaceOutline, updateBook } from "@/lib/books";
 import { queueInfo, queueOutline } from "@/lib/pipeline";
@@ -7,6 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** 목차 편집 저장 */
 export async function PUT(req: Request, ctx: Ctx) {
+  { const deny = await guardBook(req, (await ctx.params).id); if (deny) return deny; }
   const id = (await ctx.params).id;
   const book = getBook(id);
   if (!book) return bad("책을 찾을 수 없습니다", 404);
@@ -31,7 +33,8 @@ export async function PUT(req: Request, ctx: Ctx) {
 }
 
 /** 목차 다시 만들기 */
-export async function POST(_req: Request, ctx: Ctx) {
+export async function POST(req: Request, ctx: Ctx) {
+  { const deny = await guardBook(req, (await ctx.params).id, { ai: true }); if (deny) return deny; }
   const id = (await ctx.params).id;
   if (!getBook(id)) return bad("책을 찾을 수 없습니다", 404);
   const q = queueInfo(id);

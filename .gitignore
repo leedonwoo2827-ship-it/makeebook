@@ -45,3 +45,5 @@ next-env.d.ts
 /tools/
 /_context/
 /scripts/tmp/
+/.next-*/
+/data-*/

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/components/ui";
+import { useMe } from "@/components/me";
 import { parseSections } from "@/lib/sections";
 import { externalWritingPrompt } from "@/lib/mmd/guide";
 import type { BookPayload } from "@/lib/api";
@@ -16,6 +17,8 @@ type Item = { title: string; summary: string };
 
 export function OutlineTab({ data, working, onData, toast, onStart }: TabProps & { working: boolean; onStart: () => void }) {
   const { book, chapters } = data;
+  const me = useMe();
+  const canAi = !!me?.ai;
   const [title, setTitle] = useState(book.title);
   const [subtitle, setSubtitle] = useState(book.subtitle);
   const [items, setItems] = useState<Item[]>([]);
@@ -140,12 +143,12 @@ export function OutlineTab({ data, working, onData, toast, onStart }: TabProps &
           <button className="btn btn-primary w-full" disabled={!dirty || saving || working} onClick={save}>
             {saving ? "저장 중…" : dirty ? "목차 저장" : "저장됨"}
           </button>
-          {!dirty && !working && chapters.length > 0 && chapters.some((c) => c.status !== "done") && (
+          {canAi && !dirty && !working && chapters.length > 0 && chapters.some((c) => c.status !== "done") && (
             <button className="btn btn-outline w-full" onClick={onStart}>이 목차로 본문 쓰기 →</button>
           )}
-          <button className="btn btn-ghost btn-sm w-full" disabled={working} onClick={regenerate}>
+          {canAi && book.source !== "import" && <button className="btn btn-ghost btn-sm w-full" disabled={working} onClick={regenerate}>
             {hasContent ? "목차 새로 만들기 (본문 유지 안 됨)" : "목차 새로 만들기"}
-          </button>
+          </button>}
         </div>
         <div className="card space-y-2 p-5">
           <h3 className="text-[15px] font-bold">외부 AI로 쓰기</h3>

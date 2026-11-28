@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountMenu, ModeFooter, ModeNav } from "@/components/me";
 import "pretendard/dist/web/static/pretendard.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "makeebook — AI 전자책 제작 스튜디오",
-  description: "아이디어 한 줄로 교보문고 퍼플·애플북스·구글 플레이북에 올릴 전자책 파일을 만듭니다.",
+  title: "makeebook — 원고를 출판 수준 전자책으로",
+  description: "원고(MD·HWPX·DOCX·PDF)를 넣으면 자동 조판해 교보문고 퍼플·애플북스·구글 플레이북 등록 파일을 만듭니다.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -23,16 +24,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <nav className="hidden items-center gap-5 text-[14px] font-semibold text-text sm:flex">
               <Link href="/" className="hover:text-ink">내 책</Link>
               <Link href="/import" className="hover:text-ink">원고 가져오기</Link>
-              <Link href="/new" className="hover:text-ink">AI로 새 책</Link>
+              <ModeNav />
               <Link href="/guide" className="hover:text-ink">출간 가이드</Link>
             </nav>
-            <span className="pill pill-gold ml-auto hidden md:inline-flex">로컬 내부용 · 구독 AI 사용</span>
-            <Link href="/new" className="btn btn-primary btn-sm">+ 새 책</Link>
+            <AccountMenu />
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
         <footer className="border-t border-line py-6 text-center text-[12.5px] text-muted">
-          makeebook 로컬 버전 · 생성된 책은 교보문고 퍼플 · Apple Books · Google Play Books 제출용 파일로 내보낼 수 있습니다
+          <ModeFooter />
         </footer>
       </body>
     </html>

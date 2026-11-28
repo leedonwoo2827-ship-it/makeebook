@@ -28,6 +28,8 @@ export const books = sqliteTable("books", {
   layoutJson: text("layout_json"),
   /** ai: 앱 안에서 집필 / import: 외부 원고 가져오기 */
   source: text("source").notNull().default("ai"),
+  /** 호스팅: 이용권을 써서 다운로드가 열린 책이면 1 */
+  unlocked: integer("unlocked").notNull().default(0),
   /** 호스팅 모드에서 책 주인 (로컬은 빈 값) */
   ownerId: text("owner_id").notNull().default(""),
   createdAt: integer("created_at").notNull(),

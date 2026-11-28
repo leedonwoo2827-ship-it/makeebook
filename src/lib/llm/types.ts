@@ -1,4 +1,4 @@
-export type ProviderId = "claude" | "codex";
+export type ProviderId = "claude" | "codex" | "openai";
 
 export interface GenOptions {
   /** 시스템 지시문 (작가 역할, 문체 규칙 등) */

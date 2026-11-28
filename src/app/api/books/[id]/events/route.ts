@@ -1,3 +1,4 @@
+import { guardBook } from "@/lib/guard";
 import { pipelineEvents } from "@/lib/pipeline";
 
 export const runtime = "nodejs";
@@ -5,6 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** 생성 진행 상황을 SSE로 보낸다. 클라이언트는 이벤트를 받으면 책 상태를 다시 불러온다. */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  { const deny = await guardBook(req, (await ctx.params).id); if (deny) return deny; }
   const id = (await ctx.params).id;
   const enc = new TextEncoder();
   let cleanup = () => {};

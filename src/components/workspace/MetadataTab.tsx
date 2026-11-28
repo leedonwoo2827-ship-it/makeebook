@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/components/ui";
+import { useMe } from "@/components/me";
 import type { MetadataOut } from "@/lib/prompts";
 import type { TabProps } from "./OutlineTab";
 
@@ -9,6 +10,7 @@ const EMPTY: MetadataOut = { description_short: "", description_long: "", author
 
 export function MetadataTab({ data, onData, toast }: TabProps) {
   const server = (data.metadata as MetadataOut | null) ?? null;
+  const me = useMe();
   const [m, setM] = useState<MetadataOut>(server ?? EMPTY);
   const [kw, setKw] = useState((server?.keywords ?? []).join(", "));
   const [dirty, setDirty] = useState(false);
@@ -94,7 +96,7 @@ export function MetadataTab({ data, onData, toast }: TabProps) {
         <div className="card space-y-3 p-5">
           <h3 className="text-[15px] font-bold">스토어 등록 정보</h3>
           <p className="text-[13px] text-muted">여기 내용이 내보내기 묶음의 metadata.txt로 들어갑니다. 스토어 등록 화면에 그대로 붙여 넣으세요.</p>
-          <button className="btn btn-outline w-full" disabled={!allDone} onClick={regen}>AI로 다시 만들기</button>
+          {me?.metadataAi && <button className="btn btn-outline w-full" disabled={!allDone} onClick={regen}>{server ? "AI로 다시 만들기" : "AI로 초안 만들기"}</button>}
           {!allDone && <p className="text-[12px] text-muted">본문이 모두 완성되어야 만들 수 있습니다.</p>}
         </div>
       </aside>

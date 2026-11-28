@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CoverFrame, KRW_PER_USD, StatusPill, api } from "@/components/ui";
+import { useMe } from "@/components/me";
 import type { Book } from "@/lib/db/schema";
 import type { BookStats } from "@/lib/books";
 
@@ -14,9 +15,16 @@ const TYPE_LABEL: Record<string, string> = { practical: "실용·자기계발", 
 export default function Home() {
   const [books, setBooks] = useState<Row[] | null>(null);
   const [providers, setProviders] = useState<Provider[] | null>(null);
+  const me = useMe();
+  const hosted = me?.mode === "hosted";
+  const guest = hosted && !me?.user;
 
   useEffect(() => {
-    const load = () => api<{ books: Row[] }>("/api/books").then((d) => setBooks(d.books)).catch(() => setBooks([]));
+    const load = () =>
+      fetch("/api/books", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { books: [] }))
+        .then((d: { books: Row[] }) => setBooks(d.books))
+        .catch(() => setBooks([]));
     load();
     api<{ providers: Provider[] }>("/api/providers").then((d) => setProviders(d.providers)).catch(() => setProviders([]));
     const t = setInterval(load, 5000);
@@ -31,30 +39,35 @@ export default function Home() {
     <div className="space-y-8">
       <section className="grid gap-6 rounded-2xl bg-gradient-to-br from-white to-[#eef3f9] p-8 ring-1 ring-line md:grid-cols-[1.4fr_1fr]">
         <div>
-          <span className="pill pill-gold">makeebook · AI 전자책 제작 스튜디오</span>
+          <span className="pill pill-gold">makeebook · 원고를 출판 수준 전자책으로</span>
           <h1 className="mt-4 text-[34px] font-extrabold leading-tight">
-            아이디어 한 줄로
+            원고만 넣으면
             <br />
-            <span className="text-navy">스토어에 올릴 전자책까지</span>
+            <span className="text-navy">조판·표지·스토어 등록 파일까지</span>
           </h1>
           <p className="mt-3 max-w-xl text-[15px] text-text">
-            주제를 입력하면 AI가 목차와 본문을 쓰고, 표지·EPUB·PDF·등록 정보까지 만들어 줍니다. 교보문고 퍼플, 애플북스, 구글
-            플레이북에 바로 제출할 수 있는 파일 묶음으로 내보냅니다.
+            Claude·ChatGPT·한글·워드로 쓴 원고(MD·HWPX·DOCX·HTML·PDF)를 넣으면 출판사 수준으로 자동 조판해, 교보문고 퍼플·애플북스·구글
+            플레이북에 올릴 EPUB·전자책 PDF·인쇄용 PDF·표지·등록 정보를 한 번에 만듭니다. 300~400쪽 수험서·단행본도 1분 안팎입니다.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            {["목차 자동 설계", "장별 본문 생성", "표지 템플릿", "EPUB 3 + EPUBCheck", "A5 PDF", "스토어 등록 정보"].map((t) => (
+            {["HWPX·DOCX·PDF 가져오기", "문제·정답 자동 인식", "테마 4종 · 판형 5종", "쪽번호 목차·머리말", "인쇄용 재단선", "EPUB 3 + EPUBCheck", "3D 목업"].map((t) => (
               <span key={t} className="pill pill-gray">{t}</span>
             ))}
           </div>
           <div className="mt-6 flex gap-2">
-            <Link href="/new" className="btn btn-primary btn-lg">새 책 만들기</Link>
-            <Link href="/guide" className="btn btn-outline btn-lg">출간 가이드</Link>
+            {guest ? (
+              <Link href="/login?signup=1" className="btn btn-primary btn-lg">무료로 시작하기</Link>
+            ) : (
+              <Link href="/import" className="btn btn-primary btn-lg">원고 가져오기</Link>
+            )}
+            {!hosted && <Link href="/new" className="btn btn-outline btn-lg">AI로 새 책 쓰기</Link>}
+            <Link href="/guide" className="btn btn-ghost btn-lg">출간 가이드</Link>
           </div>
         </div>
         <div className="card p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[15px] font-bold">AI 연결 상태</h2>
-            <span className="text-[12px] text-muted">이 PC에 로그인된 구독</span>
+            <h2 className="text-[15px] font-bold">{hosted ? "AI 보조 (소개글)" : "AI 연결 상태"}</h2>
+            <span className="text-[12px] text-muted">{hosted ? "서버 API" : "이 PC에 로그인된 구독"}</span>
           </div>
           <ul className="space-y-2.5">
             {(providers ?? [{ id: "claude", label: "Claude (구독)" }, { id: "codex", label: "Codex (구독)" }]).map((p) => {
@@ -99,8 +112,8 @@ export default function Home() {
         ) : books.length === 0 ? (
           <div className="card flex flex-col items-center gap-3 p-12 text-center">
             <p className="text-[16px] font-bold text-ink">아직 만든 책이 없습니다</p>
-            <p className="text-[14px] text-muted">주제 한 줄만 있으면 시작할 수 있습니다.</p>
-            <Link href="/new" className="btn btn-primary mt-2">첫 책 만들기</Link>
+            <p className="text-[14px] text-muted">{guest ? "로그인하면 원고를 넣어 바로 시작할 수 있습니다." : "원고 파일을 넣거나 AI로 새로 쓸 수 있습니다."}</p>
+            <Link href={guest ? "/login" : "/import"} className="btn btn-primary mt-2">{guest ? "로그인" : "원고 가져오기"}</Link>
           </div>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -119,7 +132,7 @@ export default function Home() {
                       <div className="h-full rounded-full bg-gradient-to-r from-navy to-gold" style={{ width: `${b.total ? (b.done / b.total) * 100 : 0}%` }} />
                     </div>
                     <p className="mt-1.5 text-[12px] text-muted">
-                      {b.done}/{b.total || b.chapterCount}장 · {b.stats.chars.toLocaleString()}자 · {b.provider === "codex" ? "Codex" : "Claude"}
+                      {b.done}/{b.total || b.chapterCount}장 · {b.stats.chars.toLocaleString()}자 · {b.source === "import" ? "가져온 원고" : b.provider === "codex" ? "Codex" : "Claude"}
                     </p>
                   </div>
                 </Link>

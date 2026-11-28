@@ -1,6 +1,8 @@
+import { guardBook } from "@/lib/guard";
 import fs from "node:fs";
 import path from "node:path";
 import { getBook } from "@/lib/books";
+import { HOSTED } from "@/lib/auth";
 import { PACKAGE_NAME } from "@/lib/export";
 import { DATA_DIR } from "@/lib/paths";
 
@@ -21,7 +23,13 @@ const FILES: Record<string, { type: string; ext: string; suffix?: string }> = {
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string; name: string }> }) {
   const { id, name } = await ctx.params;
+  const deny = await guardBook(req, id);
+  if (deny) return deny;
   const book = getBook(id);
+  // 호스팅: 이용권으로 연 책만 내려받기 (표지·목업은 미리보기로 허용)
+  if (HOSTED && book && book.unlocked !== 1 && !["cover.jpg", "mockup-3d.png"].includes(name)) {
+    return Response.json({ error: "이용권을 쓰면 내려받을 수 있습니다" }, { status: 402 });
+  }
   const spec = FILES[name];
   const file = path.join(DATA_DIR, "books", id, "out", name);
   if (!book || !spec || !fs.existsSync(file)) return new Response("Not found", { status: 404 });

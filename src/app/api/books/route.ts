@@ -1,12 +1,18 @@
 import { bad } from "@/lib/api";
+import { HOSTED, currentOwnerId, currentUser } from "@/lib/auth";
 import { bookStats, createBook, getChapters, listBooks } from "@/lib/books";
 import { queueOutline } from "@/lib/pipeline";
 import { BOOK_TYPES, CHAPTER_LENGTHS, type BookType } from "@/lib/prompts";
 
 export const runtime = "nodejs";
 
-export async function GET() {
-  const books = listBooks().map((b) => {
+export async function GET(req: Request) {
+  const owner = await currentOwnerId(req);
+  if (owner === null) return bad("로그인이 필요합니다", 401);
+  const me = HOSTED ? await currentUser(req) : null;
+  const books = listBooks()
+    .filter((b) => !HOSTED || me?.isAdmin === 1 || b.ownerId === owner)
+    .map((b) => {
     const chs = getChapters(b.id);
     return {
       ...b,
@@ -19,6 +25,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (HOSTED) return bad("이 서비스에서는 AI 집필을 제공하지 않습니다. 원고 가져오기를 이용하세요.", 403);
   const body = await req.json().catch(() => null);
   if (!body) return bad("요청 형식이 잘못되었습니다");
   const type = body.type as BookType;

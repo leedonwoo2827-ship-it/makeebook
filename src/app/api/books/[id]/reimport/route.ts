@@ -1,3 +1,4 @@
+import { guardBook } from "@/lib/guard";
 import { bad, bookPayload } from "@/lib/api";
 import { canAccessBook } from "@/lib/auth";
 import { getBook } from "@/lib/books";
@@ -8,6 +9,7 @@ export const maxDuration = 300;
 
 /** 외부에서 써 온 장 원고 파일로 본문을 바꾼다 */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  { const deny = await guardBook(req, (await ctx.params).id); if (deny) return deny; }
   const id = (await ctx.params).id;
   if (!(await canAccessBook(req, getBook(id)))) return bad("책을 찾을 수 없습니다", 404);
   const form = await req.formData().catch(() => null);

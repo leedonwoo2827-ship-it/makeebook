@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, useToast } from "@/components/ui";
+import { useMe } from "@/components/me";
+import Link from "next/link";
 
 const TYPES = [
   { id: "practical", label: "실용·자기계발서", hint: "노하우를 단계별로. 사례·체크리스트 포함", example: "30대 직장인을 위한 퇴근 후 2시간 시간관리", audience: "자기계발에 관심 있는 20~40대 직장인", tone: "친근하고 실용적으로" },
@@ -34,6 +36,7 @@ export default function NewBook() {
   });
   const set = (k: keyof typeof f, v: string | number) => setF((s) => ({ ...s, [k]: v }));
   const type = TYPES.find((t) => t.id === f.type)!;
+  const me = useMe();
 
   useEffect(() => {
     api<{ providers: Provider[] }>("/api/providers").then((d) => setProviders(d.providers)).catch(() => {});
@@ -63,6 +66,16 @@ export default function NewBook() {
       toast.show((err as Error).message, true);
       setBusy(false);
     }
+  }
+
+  if (me?.mode === "hosted") {
+    return (
+      <div className="card mx-auto max-w-lg p-10 text-center">
+        <p className="text-[16px] font-bold text-ink">이 서비스는 원고를 조판하는 서비스입니다</p>
+        <p className="mt-2 text-[14px] text-muted">Claude·ChatGPT 등으로 쓴 원고 파일을 가져와 주세요. 작성 규칙 프롬프트도 가져오기 화면에 있습니다.</p>
+        <Link href="/import" className="btn btn-primary mt-5">원고 가져오기</Link>
+      </div>
+    );
   }
 
   return (

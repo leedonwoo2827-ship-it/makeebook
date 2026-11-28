@@ -1,3 +1,4 @@
+import { guardBook } from "@/lib/guard";
 import fs from "node:fs";
 import path from "node:path";
 import { bad, bookPayload } from "@/lib/api";
@@ -10,7 +11,9 @@ import { sanitizeLayout } from "@/lib/typeset/layout";
 export const runtime = "nodejs";
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(_req: Request, ctx: Ctx) {
+export async function GET(req: Request, ctx: Ctx) {
+  const deny = await guardBook(req, (await ctx.params).id);
+  if (deny) return deny;
   const p = bookPayload((await ctx.params).id);
   return p ? Response.json(p) : bad("책을 찾을 수 없습니다", 404);
 }
@@ -19,6 +22,8 @@ const EDITABLE = ["title", "subtitle", "author", "publisher", "coverTemplate", "
 
 export async function PATCH(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
+  const deny = await guardBook(req, id);
+  if (deny) return deny;
   if (!getBook(id)) return bad("책을 찾을 수 없습니다", 404);
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const patch: Record<string, string> = {};
@@ -32,8 +37,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
   return Response.json(bookPayload(id));
 }
 
-export async function DELETE(_req: Request, ctx: Ctx) {
+export async function DELETE(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
+  const deny = await guardBook(req, id);
+  if (deny) return deny;
   const q = queueInfo(id);
   if (q.running || q.pending.length) return bad("생성 작업이 진행 중이라 삭제할 수 없습니다", 409);
   deleteBook(id);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, fmtBytes, useNow } from "@/components/ui";
+import { loadMe, useMe } from "@/components/me";
 import type { ExportResult } from "@/lib/export";
 import type { TabProps } from "./OutlineTab";
 
@@ -21,6 +22,23 @@ export function ExportTab({ data, onData, toast }: TabProps) {
   const { book, chapters } = data;
   const last = data.lastExport as ExportResult | null;
   const [running, setRunning] = useState(false);
+  const me = useMe();
+  const locked = me?.mode === "hosted" && book.unlocked !== 1;
+  const [unlocking, setUnlocking] = useState(false);
+
+  async function unlock() {
+    setUnlocking(true);
+    try {
+      onData(await api(`/api/books/${book.id}/unlock`, { method: "POST" }));
+      await loadMe(true);
+      toast("이용권 1장을 써서 다운로드를 열었습니다");
+      setTimeout(() => window.location.reload(), 600);
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setUnlocking(false);
+    }
+  }
   const [startedAt, setStartedAt] = useState(0);
   const now = useNow(500);
   const allDone = chapters.length > 0 && chapters.every((c) => c.contentMd.trim().length > 0);
@@ -70,6 +88,21 @@ export function ExportTab({ data, onData, toast }: TabProps) {
         </button>
       </div>
 
+      {locked && (
+        <div className="card flex flex-col gap-3 border-gold p-6 md:flex-row md:items-center">
+          <div className="flex-1">
+            <h3 className="text-[16px] font-bold">파일 받기는 이용권이 필요합니다</h3>
+            <p className="text-[13.5px] text-muted">
+              조판 미리보기·내보내기 결과 확인은 무료입니다. 이용권 1장으로 이 책의 EPUB·전자책 PDF·인쇄용 PDF·표지·등록 정보를 모두 받을 수 있고, 이후 수정·재출력은 무제한입니다.
+              (남은 이용권 {me?.user?.credits ?? 0}장)
+            </p>
+          </div>
+          <button className="btn btn-primary btn-lg" disabled={unlocking || !me?.user || (me.user.credits < 1 && !me.user.isAdmin)} onClick={unlock}>
+            {unlocking ? "여는 중…" : (me?.user?.credits ?? 0) > 0 || me?.user?.isAdmin ? "이용권 1장 쓰기" : "이용권이 없습니다"}
+          </button>
+        </div>
+      )}
+
       {last && (
         <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
           <section className="card p-6">
@@ -84,10 +117,14 @@ export function ExportTab({ data, onData, toast }: TabProps) {
                       <div className={`font-bold ${name.endsWith(".zip") ? "text-navy" : "text-ink"}`}>{info.label}</div>
                       <div className="text-[12.5px] text-muted">{info.desc}{f ? ` · ${fmtBytes(f.size)}` : ""}</div>
                     </div>
-                    {info.view && (
+                    {info.view && (!locked || name === "cover.jpg" || name === "mockup-3d.png") && (
                       <a className="btn btn-ghost btn-sm" href={`/api/books/${book.id}/files/${name}?inline`} target="_blank" rel="noreferrer">보기</a>
                     )}
-                    <a className={`btn btn-sm ${name.endsWith(".zip") ? "btn-primary" : "btn-outline"}`} href={`/api/books/${book.id}/files/${name}`}>받기</a>
+                    {locked && name !== "cover.jpg" && name !== "mockup-3d.png" ? (
+                      <span className="pill pill-gray">이용권 필요</span>
+                    ) : (
+                      <a className={`btn btn-sm ${name.endsWith(".zip") ? "btn-primary" : "btn-outline"}`} href={`/api/books/${book.id}/files/${name}`}>받기</a>
+                    )}
                   </li>
                 );
               })}

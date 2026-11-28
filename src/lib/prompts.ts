@@ -317,7 +317,12 @@ export interface MetadataOut {
 }
 
 export function metadataPrompt(b: Book, all: Chapter[]) {
-  const toc = all.map((c) => `${c.idx + 1}. ${c.title}\n   ${c.recap || c.summary}`).join("\n");
+  // 가져온 원고는 장 요약이 없으므로 본문 앞부분을 대신 넣는다
+  const toc = all
+    .filter((c) => c.role !== "answers")
+    .slice(0, 40)
+    .map((c) => `${c.idx + 1}. ${c.title}\n   ${c.recap || c.summary || c.contentMd.replace(/[#*>:|`-]/g, " ").replace(/\s+/g, " ").slice(0, 220)}`)
+    .join("\n");
   return `완성된 전자책 「${b.title}」${b.subtitle ? ` — ${b.subtitle}` : ""}을 전자책 스토어에 등록할 소개 정보를 써라.
 
 # 기획

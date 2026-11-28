@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StatusPill, api } from "@/components/ui";
+import { useMe } from "@/components/me";
 import { mdToXhtml } from "@/lib/export/markdown";
 import type { TabProps } from "./OutlineTab";
 
@@ -11,6 +12,7 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const ch = chapters[sel];
+  const me = useMe();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -121,7 +123,7 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
             ) : (
               <>
                 <button className="btn btn-outline btn-sm" disabled={ch.status === "writing"} onClick={() => setEditing(true)}>직접 수정</button>
-                <button className="btn btn-outline btn-sm" disabled={ch.status === "writing" || ch.status === "pending"} onClick={rewrite}>AI로 다시 쓰기</button>
+                {me?.ai && book.source !== "import" && <button className="btn btn-outline btn-sm" disabled={ch.status === "writing" || ch.status === "pending"} onClick={rewrite}>AI로 다시 쓰기</button>}
               </>
             )}
           </div>

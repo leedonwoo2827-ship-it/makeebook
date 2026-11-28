@@ -1,3 +1,4 @@
+import { guardBook } from "@/lib/guard";
 import fs from "node:fs";
 import path from "node:path";
 import { getBook } from "@/lib/books";
@@ -10,7 +11,8 @@ const TYPES: Record<string, string> = {
 };
 
 /** 원고 그림 (미리보기용) */
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string; name: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string; name: string }> }) {
+  { const deny = await guardBook(req, (await ctx.params).id); if (deny) return deny; }
   const { id, name } = await ctx.params;
   if (!getBook(id)) return new Response("Not found", { status: 404 });
   const dir = path.join(DATA_DIR, "books", id, "assets");

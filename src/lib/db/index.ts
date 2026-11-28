@@ -95,6 +95,7 @@ const ADD_COLUMNS: [string, string, string][] = [
   ["chapters", "role", "TEXT NOT NULL DEFAULT 'body'"],
   ["chapters", "source_file", "TEXT NOT NULL DEFAULT ''"],
   ["books", "section_count", "INTEGER NOT NULL DEFAULT 0"],
+  ["books", "unlocked", "INTEGER NOT NULL DEFAULT 0"],
   ["chapters", "sections_json", "TEXT NOT NULL DEFAULT ''"],
 ];
 

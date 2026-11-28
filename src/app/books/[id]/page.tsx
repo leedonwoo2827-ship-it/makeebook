@@ -12,6 +12,8 @@ import { ExportTab } from "@/components/workspace/ExportTab";
 import { LogTab } from "@/components/workspace/LogTab";
 import { TypesetTab } from "@/components/workspace/TypesetTab";
 import type { BookPayload } from "@/lib/api";
+import { useMe } from "@/components/me";
+import { mmdStats } from "@/lib/mmd/normalize";
 
 const TYPE_LABEL: Record<string, string> = { practical: "실용·자기계발서", exam: "수험·교재 요약서", essay: "에세이·교양", story: "동화·소설" };
 const TABS = [
@@ -35,6 +37,7 @@ export default function Workspace() {
   const [tabTouched, setTabTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const me = useMe();
 
   const load = useCallback(async () => {
     try {
@@ -113,21 +116,36 @@ export default function Workspace() {
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusPill status={book.status} />
             <span className="pill pill-gray">{TYPE_LABEL[book.type]}</span>
-            <span className="pill pill-gray">{book.provider === "codex" ? "Codex" : `Claude ${book.model || ""}`}</span>
+            <span className="pill pill-gray">{book.source === "import" ? "가져온 원고" : book.provider === "codex" ? "Codex" : `Claude ${book.model || ""}`}</span>
           </div>
           <h1 className="mt-2 text-[26px] font-extrabold leading-tight">{book.title || "제목을 만드는 중…"}</h1>
           {book.subtitle && <p className="text-[15px] text-muted">{book.subtitle}</p>}
-          <p className="mt-1 text-[13px] text-muted">주제: {book.topic}</p>
+          {book.source !== "import" && <p className="mt-1 text-[13px] text-muted">주제: {book.topic}</p>}
 
-          <div className="mt-4 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-            <Mini label="진행" value={`${done}/${chapters.length || book.chapterCount}장`} />
-            <Mini label="분량" value={`${stats.chars.toLocaleString()}자`} />
-            <Mini label="AI 작업 시간" value={stats.durationMs ? fmtDuration(stats.durationMs) : "-"} />
-            <Mini
-              label="API 환산 비용"
-              value={stats.costUsd ? `${Math.round(stats.costUsd * KRW_PER_USD).toLocaleString()}원` : book.provider === "codex" ? "측정 불가" : "-"}
-            />
-          </div>
+          {book.source === "import" ? (
+            (() => {
+              const s = chapters.map((c) => mmdStats(c.contentMd));
+              const sum = (k: "questions" | "answers" | "images") => s.reduce((a, x) => a + x[k], 0);
+              return (
+                <div className="mt-4 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Mini label="장" value={`${chapters.length}개`} />
+                  <Mini label="분량" value={`${stats.chars.toLocaleString()}자`} />
+                  <Mini label="문제 · 정답" value={`${sum("questions")} · ${sum("answers")}`} />
+                  <Mini label="그림" value={`${sum("images")}개`} />
+                </div>
+              );
+            })()
+          ) : (
+            <div className="mt-4 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
+              <Mini label="진행" value={`${done}/${chapters.length || book.chapterCount}장`} />
+              <Mini label="분량" value={`${stats.chars.toLocaleString()}자`} />
+              <Mini label="AI 작업 시간" value={stats.durationMs ? fmtDuration(stats.durationMs) : "-"} />
+              <Mini
+                label="API 환산 비용"
+                value={stats.costUsd ? `${Math.round(stats.costUsd * KRW_PER_USD).toLocaleString()}원` : book.provider === "codex" ? "측정 불가" : "-"}
+              />
+            </div>
+          )}
 
           {book.status === "error" && book.error && (
             <pre className="mt-4 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-[var(--err-soft)] p-3 text-[12.5px] text-[var(--err)]">{book.error}</pre>
@@ -143,6 +161,8 @@ export default function Workspace() {
               {queue.pending.length > 0 && <div className="mt-1 text-[12px] text-muted">다음: {queue.pending.join(", ")}</div>}
               <div className="mt-1 text-[12px] text-muted">창을 닫아도 계속 진행됩니다</div>
             </div>
+          ) : !me?.ai ? (
+            <button className="btn btn-primary btn-lg" onClick={() => { setTab("typeset"); setTabTouched(true); }}>조판 보기 →</button>
           ) : book.status === "outline_ready" || ((book.status === "error" || book.status === "paused") && chapters.length > 0 && done < chapters.length) ? (
             <button className="btn btn-primary btn-lg" disabled={busy} onClick={startWriting}>
               {done > 0 ? "남은 장 이어 쓰기" : "본문 쓰기 시작 →"}
@@ -163,7 +183,7 @@ export default function Workspace() {
       </section>
 
       <div role="tablist" className="flex flex-wrap border-b border-line">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !(t.id === "log" && (me?.mode === "hosted" || book.source === "import"))).map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => { setTab(t.id); setTabTouched(true); }}>
             {t.label}
           </button>

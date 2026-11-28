@@ -1,3 +1,4 @@
+import { guardBook } from "@/lib/guard";
 import { bad, bookPayload } from "@/lib/api";
 import { getChapter, updateChapter } from "@/lib/books";
 import { queueInfo, queueRewriteChapter } from "@/lib/pipeline";
@@ -7,6 +8,7 @@ type Ctx = { params: Promise<{ id: string; idx: string }> };
 
 /** 장 본문 직접 수정 */
 export async function PATCH(req: Request, ctx: Ctx) {
+  { const deny = await guardBook(req, (await ctx.params).id); if (deny) return deny; }
   const { id, idx } = await ctx.params;
   const i = Number(idx);
   const ch = getChapter(id, i);
@@ -24,7 +26,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
 }
 
 /** 장 다시 쓰기 */
-export async function POST(_req: Request, ctx: Ctx) {
+export async function POST(req: Request, ctx: Ctx) {
+  { const deny = await guardBook(req, (await ctx.params).id, { ai: true }); if (deny) return deny; }
   const { id, idx } = await ctx.params;
   const i = Number(idx);
   if (!getChapter(id, i)) return bad("장을 찾을 수 없습니다", 404);
