@@ -1,0 +1,23 @@
+import { bookStats, getBook, getChapters, getJobs } from "./books";
+import { queueInfo } from "./pipeline";
+
+export function bad(message: string, status = 400) {
+  return Response.json({ error: message }, { status });
+}
+
+/** 작업 화면이 한 번에 받는 책 전체 상태 */
+export function bookPayload(id: string) {
+  const book = getBook(id);
+  if (!book) return null;
+  return {
+    book,
+    chapters: getChapters(id),
+    jobs: getJobs(id).slice(-30),
+    stats: bookStats(id),
+    queue: queueInfo(id),
+    metadata: book.metadataJson ? JSON.parse(book.metadataJson) : null,
+    lastExport: book.lastExportJson ? JSON.parse(book.lastExportJson) : null,
+  };
+}
+
+export type BookPayload = NonNullable<ReturnType<typeof bookPayload>>;
