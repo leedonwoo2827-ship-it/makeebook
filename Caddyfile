@@ -1,0 +1,20 @@
+{$DOMAIN} {
+	encode zstd gzip
+	# 원고 업로드(PDF·ZIP)가 클 수 있다
+	request_body {
+		max_size 400MB
+	}
+	reverse_proxy app:3000 {
+		# 400쪽 조판·내보내기는 1분 안팎 걸릴 수 있다
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

@@ -1,0 +1,11 @@
+node_modules
+.next
+.next-*
+data
+data-*
+tools
+scripts/tmp
+_context
+.git
+.env
+*.log
