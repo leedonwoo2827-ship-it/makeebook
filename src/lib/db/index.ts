@@ -94,6 +94,8 @@ const ADD_COLUMNS: [string, string, string][] = [
   ["chapters", "part", "TEXT NOT NULL DEFAULT ''"],
   ["chapters", "role", "TEXT NOT NULL DEFAULT 'body'"],
   ["chapters", "source_file", "TEXT NOT NULL DEFAULT ''"],
+  ["books", "section_count", "INTEGER NOT NULL DEFAULT 0"],
+  ["chapters", "sections_json", "TEXT NOT NULL DEFAULT ''"],
 ];
 
 function migrate(sqlite: Database.Database) {
@@ -115,6 +117,12 @@ function open(): DB {
   migrate(sqlite);
   // 서버가 생성 도중 꺼졌다면 "진행 중"으로 남은 작업을 정리한다 (작업 큐는 메모리에 있으므로 재시작 시 사라진다)
   if (process.env.NEXT_PHASE === "phase-production-build") return drizzle(sqlite, { schema });
+  // 작업 큐를 돌리는 프로세스(pipeline_pid)가 아직 살아 있으면 정리하지 않는다.
+  // (개발 서버는 라우트 모듈을 별도 작업자 프로세스에서도 불러 이 함수가 여러 번 돈다)
+  sqlite.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)");
+  const row = sqlite.prepare("SELECT v FROM meta WHERE k='pipeline_pid'").get() as { v: string } | undefined;
+  const pid = Number(row?.v ?? 0);
+  if (pid && (pid === process.pid || isAlive(pid))) return drizzle(sqlite, { schema });
   const t = Date.now();
   sqlite.prepare("UPDATE chapters SET status='pending', updated_at=? WHERE status='writing'").run(t);
   sqlite.prepare("UPDATE jobs SET status='error', error='서버 재시작으로 중단됨', ended_at=? WHERE status='running'").run(t);
@@ -126,3 +134,18 @@ function open(): DB {
 
 export const db: DB = g.__makeebookDb ?? (g.__makeebookDb = open());
 export { schema };
+
+function isAlive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** 작업 큐를 실제로 돌리는 프로세스를 기록한다 (재시작 정리 판단용) */
+export function markPipelineOwner() {
+  const sqlite = (db as unknown as { $client: Database.Database }).$client;
+  sqlite.prepare("INSERT INTO meta (k, v) VALUES ('pipeline_pid', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(String(process.pid));
+}

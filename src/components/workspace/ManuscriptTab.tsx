@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StatusPill, api } from "@/components/ui";
 import { mdToXhtml } from "@/lib/export/markdown";
 import type { TabProps } from "./OutlineTab";
@@ -11,6 +11,27 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const ch = chapters[sel];
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function replaceFromFiles(list: FileList) {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      for (const f of list) fd.append("files", f, f.name);
+      const res = await fetch(`/api/books/${book.id}/reimport`, { method: "POST", body: fd });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "실패");
+      onData(body);
+      const r = body.reimport as { replaced: string[]; skipped: string[] };
+      toast(`${r.replaced.length}개 장을 바꿨습니다${r.skipped.length ? ` · 맞는 장 없음 ${r.skipped.length}개: ${r.skipped.slice(0, 2).join(", ")}` : ""}`, r.replaced.length === 0);
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
 
   // 쓰는 중인 장을 따라간다 (편집 중이 아닐 때)
   useEffect(() => {
@@ -52,15 +73,24 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-      <ol className="card h-fit divide-y divide-line overflow-hidden">
+      <div className="h-fit space-y-3">
+      <div className="card space-y-2 p-4">
+        <button className="btn btn-outline btn-sm w-full" disabled={uploading} onClick={() => fileRef.current?.click()}>
+          {uploading ? "넣는 중…" : "원고 파일로 바꾸기"}
+        </button>
+        <input ref={fileRef} type="file" multiple hidden accept=".md,.markdown,.txt,.html,.htm,.docx,.hwpx,.pdf,.zip" onChange={(e) => e.target.files?.length && replaceFromFiles(e.target.files)} />
+        <p className="text-[11.5px] leading-snug text-muted">외부 AI로 쓴 &quot;01-장제목.md&quot; 파일들을 넣으면 번호(또는 제목)가 맞는 장을 바꿉니다.</p>
+      </div>
+      <ol className="card divide-y divide-line overflow-hidden">
         {chapters.map((c, i) => (
           <li key={c.id}>
             <button
               onClick={() => { if (!editing || window.confirm("편집 중인 내용을 버릴까요?")) { setSel(i); setEditing(false); } }}
               className={`flex w-full items-start gap-2 px-4 py-3 text-left transition ${i === sel ? "bg-[#f2f6fb]" : "hover:bg-bg"}`}
             >
-              <span className="mt-0.5 w-8 shrink-0 text-[12.5px] font-extrabold text-gold-ink">{i + 1}장</span>
+              <span className="mt-0.5 w-8 shrink-0 text-[12.5px] font-extrabold text-gold-ink">{book.source === "import" ? i + 1 : `${i + 1}장`}</span>
               <span className="min-w-0 flex-1">
+                {c.part && (i === 0 || chapters[i - 1].part !== c.part) && <span className="block text-[11px] font-bold text-navy">{c.part}</span>}
                 <span className="line-clamp-2 text-[13.5px] font-semibold text-ink">{c.title}</span>
                 <span className="mt-1 flex items-center gap-1.5">
                   <StatusPill status={c.status} />
@@ -71,11 +101,14 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
           </li>
         ))}
       </ol>
+      </div>
 
       <article className="card min-h-[480px] p-7">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
           <div>
-            <div className="text-[12.5px] font-extrabold tracking-widest text-gold-ink">{sel + 1}장</div>
+            <div className="text-[12.5px] font-extrabold tracking-widest text-gold-ink">
+              {ch.part ? `${ch.part} · ` : ""}{book.source === "import" ? `${sel + 1}번째` : `${sel + 1}장`}{ch.role === "answers" ? " · 정답·해설" : ch.role === "front" ? " · 앞부분" : ch.role === "appendix" ? " · 부록" : ""}
+            </div>
             <h2 className="text-[22px] font-extrabold">{ch.title}</h2>
             {ch.summary && <p className="mt-1 max-w-2xl text-[13px] text-muted">계획: {ch.summary}</p>}
           </div>
@@ -102,6 +135,11 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
           <div>
             <textarea className="textarea font-mono text-[13.5px]" rows={28} value={draft} onChange={(e) => setDraft(e.target.value)} />
             <p className="mt-2 text-[12px] text-muted">Markdown 형식: ## 소제목, ### 작은 제목, - 목록, | 표 |, &gt; 인용</p>
+          </div>
+        ) : ch.status === "writing" && html ? (
+          <div>
+            <p className="mb-4 flex items-center gap-2 rounded-lg bg-[#eef3f9] px-3 py-2 text-[13px] text-navy"><span className="spinner" /> 절 단위로 쓰는 중입니다. 다 쓴 절부터 보입니다.</p>
+            <div className="prose-book max-w-[680px]" dangerouslySetInnerHTML={{ __html: html }} />
           </div>
         ) : ch.status === "writing" ? (
           <div className="flex flex-col items-center gap-3 py-20 text-center">

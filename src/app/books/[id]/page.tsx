@@ -132,6 +132,9 @@ export default function Workspace() {
           {book.status === "error" && book.error && (
             <pre className="mt-4 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-[var(--err-soft)] p-3 text-[12.5px] text-[var(--err)]">{book.error}</pre>
           )}
+          {book.status === "paused" && book.error && (
+            <p className="mt-4 rounded-lg bg-[var(--gold-soft)] p-3 text-[13px] text-ink">{book.error}</p>
+          )}
         </div>
         <div className="flex shrink-0 flex-col gap-2 md:w-52">
           {working ? (
@@ -140,7 +143,7 @@ export default function Workspace() {
               {queue.pending.length > 0 && <div className="mt-1 text-[12px] text-muted">다음: {queue.pending.join(", ")}</div>}
               <div className="mt-1 text-[12px] text-muted">창을 닫아도 계속 진행됩니다</div>
             </div>
-          ) : book.status === "outline_ready" || (book.status === "error" && chapters.length > 0 && done < chapters.length) ? (
+          ) : book.status === "outline_ready" || ((book.status === "error" || book.status === "paused") && chapters.length > 0 && done < chapters.length) ? (
             <button className="btn btn-primary btn-lg" disabled={busy} onClick={startWriting}>
               {done > 0 ? "남은 장 이어 쓰기" : "본문 쓰기 시작 →"}
             </button>

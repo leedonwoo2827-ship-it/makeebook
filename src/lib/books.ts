@@ -32,7 +32,7 @@ export function getJobs(bookId: string): Job[] {
 export type NewBookInput = Pick<
   Book,
   "type" | "topic" | "audience" | "tone" | "notes" | "chapterCount" | "chapterLength" | "provider" | "model" | "author" | "publisher" | "coverTemplate"
->;
+> & { sectionCount?: number };
 
 export function createBook(input: NewBookInput): Book {
   const t = now();
@@ -58,7 +58,28 @@ export function deleteBook(id: string) {
 }
 
 /** 목차를 통째로 교체한다 (목차 편집 저장). 본문이 있는 장은 같은 위치면 유지한다. */
-export function replaceOutline(bookId: string, items: { title: string; summary: string }[]) {
+export interface SectionPlan {
+  title: string;
+  plan: string;
+  md?: string;
+  recap?: string;
+  status?: "pending" | "done" | "error";
+}
+
+export function parseSections(json: string): SectionPlan[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+export function replaceOutline(
+  bookId: string,
+  items: { title: string; summary: string; sections?: { title: string; plan: string }[]; part?: string; role?: string }[],
+) {
   const existing = getChapters(bookId);
   db.transaction((tx) => {
     tx.delete(chapters).where(eq(chapters.bookId, bookId)).run();
@@ -75,6 +96,15 @@ export function replaceOutline(bookId: string, items: { title: string; summary: 
           contentMd: keep ? old.contentMd : "",
           recap: keep ? old.recap : "",
           status: keep ? old.status : "pending",
+          // 절 계획: 새로 받은 것이 있으면 그것, 없으면 같은 제목일 때 기존 것을 유지
+          sectionsJson: it.sections?.length
+            ? JSON.stringify(it.sections.map((x) => ({ title: x.title, plan: x.plan, status: "pending" })))
+            : old && old.title === it.title
+              ? old.sectionsJson
+              : "",
+          part: it.part ?? old?.part ?? "",
+          role: it.role ?? old?.role ?? "body",
+          sourceFile: old?.sourceFile ?? "",
           updatedAt: now(),
         })
         .run();

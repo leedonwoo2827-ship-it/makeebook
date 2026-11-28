@@ -74,7 +74,7 @@ function decodeText(buf: Buffer): string {
   }
 }
 
-function makeSink(dir: string, archive: Map<string, Buffer>): AssetSink & { list: () => { name: string; size: number }[] } {
+function makeSink(dir: string, archive: Map<string, Buffer>, prefix = ""): AssetSink & { list: () => { name: string; size: number }[] } {
   ensureDir(dir);
   const byHash = new Map<string, string>();
   const names: { name: string; size: number }[] = [];
@@ -85,7 +85,7 @@ function makeSink(dir: string, archive: Map<string, Buffer>): AssetSink & { list
       const hit = byHash.get(hash);
       if (hit) return `assets/${hit}`;
       const safeExt = (ext || "png").toLowerCase().replace(/[^a-z0-9]/g, "").replace("jpeg", "jpg") || "png";
-      const name = `${hint.replace(/[^\w-]/g, "").slice(0, 16) || "img"}-${String(++n).padStart(4, "0")}.${safeExt}`;
+      const name = `${prefix}${hint.replace(/[^\w-]/g, "").slice(0, 16) || "img"}-${String(++n).padStart(4, "0")}.${safeExt}`;
       fs.writeFileSync(path.join(dir, name), data);
       byHash.set(hash, name);
       names.push({ name, size: data.length });
@@ -217,6 +217,40 @@ async function runImport(job: Job, files: InputFile[], split: SplitMode) {
   job.draft = draft;
   job.status = "done";
   job.step = "완료";
+}
+
+/**
+ * 이미 있는 책에 원고 파일을 다시 넣는다 (외부 AI로 장을 써 온 경우).
+ * 파일 이름 앞 번호(01-…)가 있으면 그 번째 장, 없으면 제목이 같은 장을 바꾼다.
+ */
+export async function reimportIntoBook(bookId: string, files: InputFile[]) {
+  const { docs, archive, warnings } = await expand(files);
+  if (!docs.length) throw new Error("원고 파일이 없습니다");
+  const sink = makeSink(path.join(bookDir(bookId), "assets"), archive, `r${nanoid(4)}-`);
+  const { getChapters } = await import("../books");
+  const chapters = getChapters(bookId);
+  const replaced: string[] = [];
+  const skipped: string[] = [];
+  for (const d of docs) {
+    const conv = await convertOne(d.name, d.data, sink, () => undefined);
+    warnings.push(...conv.warnings.map((w) => `${d.name}: ${w}`));
+    const parts = splitDoc(conv, "auto");
+    const num = /^(\d{1,3})[\s._-]/.exec(d.name.replace(/^.*[\/]/, ""));
+    parts.forEach((c, k) => {
+      let target = num && parts.length === 1 ? chapters[Number(num[1]) - 1] : undefined;
+      target ??= chapters.find((x) => x.title.replace(/\s/g, "") === c.title.replace(/\s/g, ""));
+      if (!target) {
+        skipped.push(`${d.name}${parts.length > 1 ? ` (${k + 1})` : ""}: "${c.title}"와 맞는 장이 없습니다`);
+        return;
+      }
+      updateChapter(bookId, target.idx, { contentMd: normalizeMmd(c.contentMd), status: "done", error: null });
+      replaced.push(`${target.idx + 1}. ${target.title}`);
+    });
+  }
+  const all = getChapters(bookId);
+  if (all.length && all.every((c) => c.contentMd.trim())) updateBook(bookId, { status: "written", error: null });
+  else updateBook(bookId, {});
+  return { replaced, skipped, warnings: warnings.slice(0, 20) };
 }
 
 export interface ConfirmInput {

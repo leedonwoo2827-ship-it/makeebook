@@ -26,6 +26,7 @@ export default function NewBook() {
     notes: "",
     chapterCount: 4,
     chapterLength: "short",
+    sectionCount: 0,
     provider: "claude",
     model: "sonnet",
     author: "",
@@ -109,17 +110,40 @@ export default function NewBook() {
 
       <section className="card space-y-4 p-6">
         <h2 className="text-[16px] font-bold">분량</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex rounded-lg bg-bg p-1 text-[13.5px] font-bold">
+          {[
+            { v: 0, label: "짧은 책 (장 단위로 쓰기)" },
+            { v: 5, label: "단행본 300~400쪽 (장 → 절 단위로 쓰기)" },
+          ].map((o) => (
+            <button
+              key={o.v}
+              type="button"
+              onClick={() => setF((s) => ({ ...s, sectionCount: o.v, chapterCount: o.v ? 16 : 4, chapterLength: o.v ? "medium" : "short" }))}
+              className={`flex-1 rounded-md px-3 py-2 ${(f.sectionCount > 0) === (o.v > 0) ? "bg-white text-navy shadow-sm" : "text-muted"}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <div className={`grid gap-4 ${f.sectionCount ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           <label className="field">
             <span>장 수</span>
             <select className="select" value={f.chapterCount} onChange={(e) => set("chapterCount", Number(e.target.value))}>
-              {[3, 4, 6, 8, 10, 12, 15].map((n) => (
-                <option key={n} value={n}>{n}장{n <= 4 ? " (테스트·짧은 책)" : n >= 12 ? " (정식 단행본)" : ""}</option>
+              {(f.sectionCount ? [8, 10, 12, 14, 16, 18, 20, 24, 30] : [3, 4, 6, 8, 10, 12, 15]).map((n) => (
+                <option key={n} value={n}>{n}장{!f.sectionCount && n <= 4 ? " (테스트·짧은 책)" : ""}</option>
               ))}
             </select>
           </label>
+          {f.sectionCount > 0 && (
+            <label className="field">
+              <span>장마다 절 수</span>
+              <select className="select" value={f.sectionCount} onChange={(e) => set("sectionCount", Number(e.target.value))}>
+                {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}절</option>)}
+              </select>
+            </label>
+          )}
           <label className="field">
-            <span>장당 분량</span>
+            <span>{f.sectionCount ? "절당 분량" : "장당 분량"}</span>
             <select className="select" value={f.chapterLength} onChange={(e) => set("chapterLength", e.target.value)}>
               <option value="short">짧게 (약 2,000자)</option>
               <option value="medium">보통 (약 4,000자)</option>
@@ -127,10 +151,17 @@ export default function NewBook() {
             </select>
           </label>
         </div>
-        <p className="rounded-lg bg-bg px-3 py-2 text-[12.5px] text-muted">
-          예상 분량: 약 {(f.chapterCount * ({ short: 2000, medium: 4000, long: 6000 }[f.chapterLength] ?? 2000)).toLocaleString()}자 · A5 기준 약{" "}
-          {Math.round((f.chapterCount * ({ short: 2000, medium: 4000, long: 6000 }[f.chapterLength] ?? 2000)) / 650)}쪽
-        </p>
+        {(() => {
+          const per = { short: 2000, medium: 4000, long: 6000 }[f.chapterLength] ?? 2000;
+          const units = f.sectionCount ? f.chapterCount * f.sectionCount : f.chapterCount;
+          const chars = units * per;
+          return (
+            <p className="rounded-lg bg-bg px-3 py-2 text-[12.5px] text-muted">
+              예상 분량: 약 {chars.toLocaleString()}자 · 4×6배판·신국판 기준 약 {Math.round(chars / 1000).toLocaleString()}쪽 · AI 호출 약 {units + (f.sectionCount ? 2 : 2)}번
+              {f.sectionCount > 0 && " · 구독 사용량 한도에 걸리면 자동으로 멈췄다가 이어 씁니다 (여러 시간에 걸쳐 완성될 수 있음)"}
+            </p>
+          );
+        })()}
       </section>
 
       <section className="card space-y-4 p-6">

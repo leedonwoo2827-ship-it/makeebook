@@ -13,6 +13,8 @@ export const books = sqliteTable("books", {
   notes: text("notes").notNull().default(""),
   chapterCount: integer("chapter_count").notNull().default(4),
   chapterLength: text("chapter_length").notNull().default("short"), // short | medium | long
+  /** 단행본 모드: 장마다 절 수 (0 = 장 단위로 한 번에 쓰기). 절 단위로 쓰면 분량이 chapterLength × 절 수 */
+  sectionCount: integer("section_count").notNull().default(0),
   provider: text("provider").notNull().default("claude"), // claude | codex
   model: text("model").notNull().default(""),
   // draft → outlining → outline_ready → writing → written / error
@@ -42,6 +44,8 @@ export const chapters = sqliteTable("chapters", {
   recap: text("recap").notNull().default(""),
   status: text("status").notNull().default("pending"), // pending | writing | done | error
   error: text("error"),
+  /** 절 계획·진행 [{title, plan, md, recap, status}] (단행본 모드) */
+  sectionsJson: text("sections_json").notNull().default(""),
   /** 부·과목 이름 (같은 값이 이어지면 한 부로 묶는다) */
   part: text("part").notNull().default(""),
   /** front | body | answers | appendix */

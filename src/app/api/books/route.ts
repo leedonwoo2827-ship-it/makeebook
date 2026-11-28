@@ -25,7 +25,8 @@ export async function POST(req: Request) {
   if (!BOOK_TYPES[type]) return bad("책 유형을 선택하세요");
   const topic = String(body.topic ?? "").trim();
   if (topic.length < 2) return bad("주제를 입력하세요");
-  const chapterCount = Math.min(20, Math.max(2, Number(body.chapterCount) || 4));
+  const sectionCount = Math.min(10, Math.max(0, Math.round(Number(body.sectionCount) || 0)));
+  const chapterCount = Math.min(sectionCount ? 40 : 20, Math.max(2, Number(body.chapterCount) || 4));
   const chapterLength = CHAPTER_LENGTHS[body.chapterLength] ? body.chapterLength : "short";
   const provider = body.provider === "codex" ? "codex" : "claude";
   const book = createBook({
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
     notes: String(body.notes ?? "").trim(),
     chapterCount,
     chapterLength,
+    sectionCount,
     provider,
     model: String(body.model ?? (provider === "claude" ? "sonnet" : "")),
     author: String(body.author ?? "").trim(),

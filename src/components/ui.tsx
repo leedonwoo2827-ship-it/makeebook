@@ -8,6 +8,7 @@ export const STATUS: Record<string, { label: string; cls: string }> = {
   outline_ready: { label: "목차 확인 대기", cls: "pill-gold" },
   writing: { label: "본문 쓰는 중", cls: "pill-navy" },
   written: { label: "원고 완성", cls: "pill-ok" },
+  paused: { label: "사용량 한도 · 일시정지", cls: "pill-gold" },
   error: { label: "오류", cls: "pill-err" },
   pending: { label: "대기", cls: "pill-gray" },
   done: { label: "완료", cls: "pill-ok" },

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/components/ui";
+import { parseSections } from "@/lib/sections";
+import { externalWritingPrompt } from "@/lib/mmd/guide";
 import type { BookPayload } from "@/lib/api";
 
 export interface TabProps {
@@ -100,6 +102,22 @@ export function OutlineTab({ data, working, onData, toast, onStart }: TabProps &
                     onChange={(e) => edit((xs) => xs.map((x, j) => (j === i ? { ...x, summary: e.target.value } : x)))}
                   />
                   {chapters[i]?.contentMd && chapters[i].title === it.title && <span className="pill pill-ok">본문 있음</span>}
+                  {(() => {
+                    const secs = chapters[i] && chapters[i].title === it.title ? parseSections(chapters[i].sectionsJson) : [];
+                    if (!secs.length) return null;
+                    const doneN = secs.filter((x) => x.status === "done").length;
+                    return (
+                      <ol className="mt-1 space-y-0.5 rounded-lg bg-bg px-3 py-2 text-[12.5px] text-muted">
+                        {secs.map((x, k) => (
+                          <li key={k} className="flex gap-2">
+                            <span className={x.status === "done" ? "text-[var(--ok)]" : x.status === "error" ? "text-[var(--err)]" : ""}>{x.status === "done" ? "✓" : x.status === "error" ? "!" : "·"}</span>
+                            <span><b className="text-ink">{x.title}</b> — {x.plan}</span>
+                          </li>
+                        ))}
+                        <li className="pt-1 text-[11.5px]">절 {doneN}/{secs.length} 완료</li>
+                      </ol>
+                    );
+                  })()}
                 </div>
                 <div className="flex shrink-0 flex-col gap-1">
                   <button className="btn btn-ghost btn-sm" aria-label="위로" disabled={i === 0} onClick={() => edit((xs) => swap(xs, i, i - 1))}>↑</button>
@@ -127,6 +145,30 @@ export function OutlineTab({ data, working, onData, toast, onStart }: TabProps &
           )}
           <button className="btn btn-ghost btn-sm w-full" disabled={working} onClick={regenerate}>
             {hasContent ? "목차 새로 만들기 (본문 유지 안 됨)" : "목차 새로 만들기"}
+          </button>
+        </div>
+        <div className="card space-y-2 p-5">
+          <h3 className="text-[15px] font-bold">외부 AI로 쓰기</h3>
+          <p className="text-[12.5px] text-muted">
+            이 목차와 원고 형식 규칙이 들어간 프롬프트입니다. Claude·Codex 데스크톱에 붙여 넣고 장마다 &quot;01-장제목.md&quot;로 받은 뒤, 원고 탭의 &quot;원고 파일로 바꾸기&quot;로 넣으세요.
+          </p>
+          <button
+            className="btn btn-outline btn-sm w-full"
+            onClick={() => {
+              const text = externalWritingPrompt({
+                topic: book.topic,
+                type: book.type,
+                audience: book.audience,
+                chapters: items.map((x, k) => {
+                  const secs = chapters[k] ? parseSections(chapters[k].sectionsJson) : [];
+                  return { title: x.title, summary: [x.summary, ...secs.map((s) => `  · ${s.title}: ${s.plan}`)].filter(Boolean).join(" / ") };
+                }),
+              });
+              void navigator.clipboard.writeText(text);
+              toast("목차가 들어간 집필 프롬프트를 복사했습니다");
+            }}
+          >
+            집필 프롬프트 복사
           </button>
         </div>
         <div className="rounded-xl bg-gold-soft/50 p-4 text-[12.5px] leading-relaxed text-gold-ink">
