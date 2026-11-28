@@ -149,7 +149,7 @@ interface Line { text: string; x: number; xEnd: number; y: number; size: number;
 type Block = { kind: "line"; line: Line } | { kind: "img"; src: string; y: number; page: number };
 
 const MARKER = /^(\s*)([①②③④⑤⑥⑦⑧⑨⑩]|[•·▪■□●○◆◇▶▷※✓✔-]\s|\d{1,3}[.)]\s|\(\d{1,2}\)\s|[가-하][.)]\s|정답\s|해설\s|STEP\s*\d)/;
-const BOX_HEAD = /^(핵심\s*정리|핵심\s*요약|핵심\s*포인트|포인트|암기\s*포인트|TIP|Tip|주의|참고|보충|예시|예제|NOTE|Note)(\s|$)/;
+const BOX_HEAD = /^(핵심\s*정리|핵심\s*요약|핵심\s*포인트|이\s*장의\s*핵심|한눈에\s*정리|포인트|암기\s*포인트|TIP|Tip|주의|참고|보충|예시|예제|NOTE|Note)(\s|$)/;
 const boxType = (t: string) => (/^(주의|경고)/.test(t) ? "warn" : /^(참고|보충|NOTE|Note)/.test(t) ? "note" : /^(예시|예제)/.test(t) ? "example" : "tip");
 
 function toLines(p: RawPage, pageNo: number): Line[] {
@@ -261,12 +261,16 @@ export async function pdfToMmd(data: Buffer, sourceFile: string, sink: AssetSink
   }
 
   // 쪽별 본문 왼쪽 기준선·오른쪽 끝
-  const pageLeft = pageLines.map((ls) => {
-    const xs = ls.filter((l) => Math.abs(l.size - body) < 0.6).map((l) => Math.round(l.x));
+  // 왼쪽 기준선은 홀수·짝수 쪽별로 책 전체에서 구한다 (박스가 많은 쪽에서 박스 안쪽을 기준선으로 오해하지 않게)
+  const parityLeft = [0, 1].map((par) => {
     const c = new Map<number, number>();
-    for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1);
+    pageLines.forEach((ls, i) => {
+      if (i % 2 !== par) return;
+      for (const l of ls) if (Math.abs(l.size - body) < 0.6) c.set(Math.round(l.x), (c.get(Math.round(l.x)) ?? 0) + 1);
+    });
     return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
   });
+  const pageLeft = pageLines.map((_, i) => parityLeft[i % 2]);
   const pageRight = pageLines.map((ls) => {
     const xe = ls.filter((l) => Math.abs(l.size - body) < 0.6).map((l) => l.xEnd).sort((a, b) => a - b);
     return xe[Math.floor(xe.length * 0.9)] ?? 0;

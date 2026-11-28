@@ -71,12 +71,26 @@ export function htmlToMmd(html: string, sourceFile: string, sink: AssetSink): { 
     cell.removeAttribute("colspan");
     for (let i = 1; i < Math.min(span, 20); i++) cell.after(document.createElement(cell.tagName.toLowerCase()));
   }
-  // 표 안 줄바꿈·문단은 한 칸에 이어 붙인다
-  for (const cell of [...document.querySelectorAll("td, th")]) {
-    for (const p of [...cell.querySelectorAll("p, div, br")]) {
-      if (p.tagName === "BR") p.replaceWith(document.createTextNode(" "));
-      else p.after(document.createTextNode(" "));
+  // 한 열짜리 표(한글 문서의 꾸밈용 상자)는 표를 풀어 문단으로
+  for (const table of [...document.querySelectorAll("table")].reverse()) {
+    const rows = [...table.querySelectorAll("tr")];
+    if (rows.length && rows.every((r) => r.querySelectorAll("td, th").length <= 1)) {
+      const frag = document.createElement("div");
+      for (const r of rows) for (const c of [...r.querySelectorAll("td, th")]) {
+        const d = document.createElement("div");
+        d.innerHTML = c.innerHTML;
+        frag.appendChild(d);
+      }
+      table.replaceWith(frag);
     }
+  }
+  // 표 안 문단·줄바꿈은 한 칸 안에서 공백으로 잇는다 (마크다운 표는 칸 안 줄바꿈 불가)
+  for (const cell of [...document.querySelectorAll("td, th")]) {
+    for (const el of [...cell.querySelectorAll("br")]) el.replaceWith(document.createTextNode(" "));
+    for (const el of [...cell.querySelectorAll("p, div, li, h1, h2, h3, h4, h5, h6")].reverse()) {
+      el.replaceWith(...[...el.childNodes], document.createTextNode(" "));
+    }
+    for (const el of [...cell.querySelectorAll("ul, ol")]) el.replaceWith(...[...el.childNodes]);
   }
   // 머리행이 없는 표는 첫 행을 머리행으로 (GFM 표 조건)
   for (const table of [...document.querySelectorAll("table")]) {

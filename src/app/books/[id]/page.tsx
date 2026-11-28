@@ -51,6 +51,15 @@ export default function Workspace() {
     return () => es.close();
   }, [id, load]);
 
+  // ?tab=typeset 처럼 주소로 첫 탭을 지정할 수 있다 (가져오기 직후 등)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t && TABS.some((x) => x.id === t)) {
+      setTab(t as TabId);
+      setTabTouched(true);
+    }
+  }, []);
+
   // 진행 상태에 맞춰 첫 탭을 고른다 (사용자가 직접 바꾼 뒤에는 유지)
   useEffect(() => {
     if (!data || tabTouched) return;

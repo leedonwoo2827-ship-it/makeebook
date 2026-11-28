@@ -107,6 +107,14 @@ export function renderMmd(md: string, opts: RenderOptions = {}): RenderResult {
   const headings: Heading[] = [];
   const answers: RenderedAnswer[] = [];
   let hCount = 0;
+  // 같은 장 안에 번호가 겹치는 문제·정답이 있어도 id가 겹치지 않게 (EPUB 검증)
+  const usedIds = new Set<string>();
+  const uniqueId = (id: string) => {
+    let out = id;
+    for (let k = 2; usedIds.has(out); k++) out = `${id}-${k}`;
+    usedIds.add(out);
+    return out;
+  };
 
   const source = opts.normalize === false ? md : normalizeMmd(md);
   const shift = 2 - minHeadingDepth(source);
@@ -120,6 +128,13 @@ export function renderMmd(md: string, opts: RenderOptions = {}): RenderResult {
         const id = `s-${prefix}-${++hCount}`;
         headings.push({ id, depth, text: token.text.replace(/\*\*/g, "") });
         return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+      },
+      link(this: { parser: { parseInline: (t: Tokens.Generic[]) => string } }, token: Tokens.Link) {
+        // 웹 주소만 링크로, 그 밖([#,##0](…) 같은 원고 글자)은 원문 그대로 보여 준다
+        if (/^https?:\/\/[^\s"<>]+$/i.test(token.href)) {
+          return `<a href="${escapeXml(token.href)}">${this.parser.parseInline(token.tokens)}</a>`;
+        }
+        return escapeXml(token.raw);
       },
       image(token: Tokens.Image) {
         const src = safeSrc(token.href);
@@ -202,7 +217,7 @@ export function renderMmd(md: string, opts: RenderOptions = {}): RenderResult {
       flushBuf();
     }
     flushChoices();
-    return `<div class="q" id="q-${prefix}-${n}">${parts.join("")}</div>`;
+    return `<div class="q" id="${uniqueId(`q-${prefix}-${n}`)}">${parts.join("")}</div>`;
   };
 
   const renderAnswer = (args: string, inner: Seg[]) => {
@@ -212,7 +227,7 @@ export function renderMmd(md: string, opts: RenderOptions = {}): RenderResult {
     const tags = tagParts.join("|").trim();
     const href = opts.questionHref?.(n);
     const no = href ? `<a class="ans-no" href="${href}">${escapeXml(n)}.</a>` : `<span class="ans-no">${escapeXml(n)}.</span>`;
-    const html = `<div class="ans" id="a-${prefix}-${escapeXml(n)}"><div class="ans-head">${no}<span class="ans-key">정답 ${escapeXml(key)}</span>${
+    const html = `<div class="ans" id="${uniqueId(`a-${prefix}-${n}`)}"><div class="ans-head">${no}<span class="ans-key">정답 ${escapeXml(key)}</span>${
       tags ? `<span class="ans-tags">${escapeXml(tags)}</span>` : ""
     }</div><div class="ans-body">${renderSegs(inner)}</div></div>`;
     if (opts.collectAnswers) {

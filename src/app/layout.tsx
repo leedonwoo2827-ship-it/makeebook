@@ -22,7 +22,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <nav className="hidden items-center gap-5 text-[14px] font-semibold text-text sm:flex">
               <Link href="/" className="hover:text-ink">내 책</Link>
-              <Link href="/new" className="hover:text-ink">새 책 만들기</Link>
+              <Link href="/import" className="hover:text-ink">원고 가져오기</Link>
+              <Link href="/new" className="hover:text-ink">AI로 새 책</Link>
               <Link href="/guide" className="hover:text-ink">출간 가이드</Link>
             </nav>
             <span className="pill pill-gold ml-auto hidden md:inline-flex">로컬 내부용 · 구독 AI 사용</span>
