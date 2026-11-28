@@ -49,3 +49,6 @@ next-env.d.ts
 /data-*/
 /backups/
 .env
+
+# 사내 기획·사업 문서 (공개 저장소에 올리지 않음)
+/_assets/
