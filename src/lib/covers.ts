@@ -121,9 +121,11 @@ export const COVER_TEMPLATES: Record<string, Template> = {
 };
 
 /** 표지 전체 HTML 문서 (미리보기 iframe과 JPG 캡처에 같이 쓴다) */
-export function coverHtml(template: string, input: CoverInput, opts: { forFile?: boolean } = {}) {
+export function coverHtml(template: string, input: CoverInput, opts: { forFile?: boolean; height?: number } = {}) {
   const t = COVER_TEMPLATES[template] ?? COVER_TEMPLATES.classic;
   const c: Required<CoverInput> = { ...input, color: input.color || t.defaultColor };
+  const H = opts.height ?? COVER_H;
+  const body = H === COVER_H ? t.render(c) : scaleVertical(t.render(c), H / COVER_H);
   // 파일 캡처 시에는 로컬 폰트 파일, 브라우저 미리보기 시에는 앱이 서빙하는 폰트 경로
   const pre = opts.forFile ? fileUrl(nodeModule("pretendard", "dist", "web", "static")) : "/fonts/pretendard";
   const serif = opts.forFile ? fileUrl(nodeModule("@fontsource", "noto-serif-kr")) : "/fonts/noto-serif-kr";
@@ -132,7 +134,22 @@ export function coverHtml(template: string, input: CoverInput, opts: { forFile?:
 <link rel="stylesheet" href="${serif}/400.css"/><link rel="stylesheet" href="${serif}/700.css"/>
 <style>
 html,body{margin:0;padding:0}
-.cv{position:relative;width:${COVER_W}px;height:${COVER_H}px;overflow:hidden;font-family:Pretendard,'Malgun Gothic',sans-serif;word-break:keep-all}
+.cv{position:relative;width:${COVER_W}px;height:${H}px;overflow:hidden;font-family:Pretendard,'Malgun Gothic',sans-serif;word-break:keep-all}
 .serif{font-family:'Noto Serif KR',serif}
-</style></head><body>${t.render(c)}</body></html>`;
+</style></head><body>${body}</body></html>`;
+}
+
+/**
+ * 판형 비율이 1:1.6이 아닐 때(인쇄 판형) 세로 위치만 비율대로 줄인다.
+ * 글자 크기와 원·정사각형 모양은 그대로 둔다.
+ */
+function scaleVertical(html: string, k: number) {
+  return html.replace(/style="([^"]*)"/g, (_m, style: string) => {
+    const w = /(?:^|;)\s*width:(\d+)px/.exec(style)?.[1];
+    const out = style.replace(/(^|;)(\s*)(top|bottom|height):(-?\d+)px/g, (mm, pre: string, sp: string, prop: string, v: string) => {
+      if (prop === "height" && w === v) return mm; // 원·정사각형 유지
+      return `${pre}${sp}${prop}:${Math.round(Number(v) * k)}px`;
+    });
+    return `style="${out}"`;
+  });
 }

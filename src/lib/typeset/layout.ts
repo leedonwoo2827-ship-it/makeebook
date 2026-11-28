@@ -16,6 +16,8 @@ export interface Layout {
   /** 목차 깊이: 1 = 장만, 2 = 장 + 절 */
   tocDepth: 1 | 2;
   runningHead: boolean;
+  /** 장 제목 위에 "1장, 2장…"을 붙인다 (가져온 원고는 제목에 번호가 있는 경우가 많아 기본 끔) */
+  chapterNumbers: boolean;
   print: {
     bleed: boolean; // 재단 여백 3mm
     cropMarks: boolean; // 재단선
@@ -76,6 +78,7 @@ export function defaultLayout(bookType = "practical"): Layout {
     answerMode: theme === "exam" ? "bookEnd" : "asis",
     tocDepth: 1,
     runningHead: true,
+    chapterNumbers: true,
     print: { bleed: true, cropMarks: true, rectoChapters: true, paperMmPerPage: 0.05 },
   };
 }

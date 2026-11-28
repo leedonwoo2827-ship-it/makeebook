@@ -72,7 +72,7 @@ export interface PagedDocInput {
 
 export function buildPagedDoc(input: PagedDocInput): { html: string; hasAnswersDoc: boolean } {
   const { book, layout, target, mode } = input;
-  const a = assembleBook(input.chapters, { layout, chapterNumbers: input.chapterNumbers, only: input.only });
+  const a = assembleBook(input.chapters, { layout, chapterNumbers: input.chapterNumbers ?? layout.chapterNumbers, only: input.only });
   const title = book.title || "제목 없음";
   const author = book.author || "저자 미상";
   const publisher = book.publisher || author;

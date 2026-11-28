@@ -1,37 +1,14 @@
+import fs from "node:fs";
+import path from "node:path";
 import JSZip from "jszip";
 import { randomUUID } from "node:crypto";
-import type { Book, Chapter } from "../db/schema";
-import { escapeXml as x, mdToXhtml } from "./markdown";
+import type { Book } from "../db/schema";
+import { escapeXml as x } from "../mmd/render";
+import { assembleBook, epubFileOf, unitHtml, type ChapterLike, type Unit } from "../typeset/assemble";
+import { epubCss } from "../typeset/css";
+import type { Layout } from "../typeset/layout";
 
 /** 리플로우형 EPUB 3. 글꼴은 넣지 않는다(각 리더 앱의 한글 글꼴 사용 — 라이선스·용량 문제 회피). */
-const CSS = `
-@charset "utf-8";
-html { line-height: 1.75; }
-body { margin: 0 4%; word-break: keep-all; overflow-wrap: break-word; }
-h1 { font-size: 1.5em; line-height: 1.4; margin: 2.5em 0 1.6em; text-align: left; }
-h1 .no { display: block; font-size: .6em; font-weight: normal; color: #8a6a23; letter-spacing: .1em; margin-bottom: .4em; }
-h2 { font-size: 1.2em; line-height: 1.45; margin: 2em 0 .8em; padding-bottom: .3em; border-bottom: 1px solid #ccc; }
-h3 { font-size: 1.05em; margin: 1.6em 0 .6em; }
-p { margin: 0 0 1em; text-indent: 0; }
-ul, ol { margin: 0 0 1em; padding-left: 1.4em; }
-li { margin-bottom: .35em; }
-blockquote { margin: 1.2em 0; padding: .6em 1em; border-left: 4px solid #c9a55c; background: #f7f3ea; }
-table { border-collapse: collapse; width: 100%; margin: 1em 0 1.4em; font-size: .92em; }
-th, td { border: 1px solid #bbb; padding: .4em .5em; vertical-align: top; }
-th { background: #eef1f6; }
-code { font-family: monospace; font-size: .92em; }
-pre { white-space: pre-wrap; background: #f4f4f4; padding: .8em; font-size: .85em; }
-hr { border: 0; border-top: 1px solid #ccc; margin: 2em 0; }
-.title-page { text-align: center; margin-top: 30%; }
-.title-page .t { font-size: 2em; font-weight: bold; line-height: 1.35; margin-bottom: .6em; }
-.title-page .s { font-size: 1.1em; color: #555; margin-bottom: 4em; }
-.title-page .a { font-size: 1.1em; }
-.title-page .p { font-size: .9em; color: #777; margin-top: .6em; }
-.colophon { margin-top: 40%; font-size: .85em; line-height: 1.9; }
-.colophon .t { font-weight: bold; font-size: 1.1em; }
-.cover { margin: 0; padding: 0; text-align: center; }
-.cover img { max-width: 100%; max-height: 100%; }
-`.trim();
 
 function page(title: string, body: string, opts: { epubType?: string; bodyClass?: string } = {}) {
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -48,21 +25,34 @@ ${body}
 </html>`;
 }
 
+const MEDIA: Record<string, string> = {
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml", ".webp": "image/webp",
+};
+
 export interface EpubInput {
   book: Book;
-  chapters: Chapter[];
+  chapters: ChapterLike[];
+  layout: Layout;
   coverJpg: Buffer;
+  /** data/books/{id} — assets/ 그림을 찾는 곳 */
+  bookRoot: string;
+  chapterNumbers?: boolean;
   identifier?: string;
   pubDate?: string; // YYYY-MM-DD
 }
 
-export async function buildEpub({ book, chapters, coverJpg, identifier, pubDate }: EpubInput): Promise<Buffer> {
-  const id = identifier ?? `urn:uuid:${randomUUID()}`;
-  const date = pubDate ?? new Date().toISOString().slice(0, 10);
+export async function buildEpub(input: EpubInput): Promise<Buffer> {
+  const { book, coverJpg } = input;
+  const id = input.identifier ?? `urn:uuid:${randomUUID()}`;
+  const date = input.pubDate ?? new Date().toISOString().slice(0, 10);
   const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const title = book.title || "제목 없음";
   const author = book.author || "저자 미상";
   const publisher = book.publisher || author;
+  // 전자책은 별책이 없으므로 '별책'은 책 뒤 정답으로 넣는다
+  const layout: Layout = { ...input.layout, answerMode: input.layout.answerMode === "separate" ? "bookEnd" : input.layout.answerMode };
+  const a = assembleBook(input.chapters, { layout, linkStyle: "epub", chapterNumbers: input.chapterNumbers ?? layout.chapterNumbers });
+  const units: Unit[] = [...a.front, ...a.body];
 
   const zip = new JSZip();
   // mimetype은 첫 번째 파일, 무압축이어야 한다
@@ -76,13 +66,11 @@ export async function buildEpub({ book, chapters, coverJpg, identifier, pubDate 
   );
 
   const o = zip.folder("OEBPS")!;
-  o.file("styles.css", CSS);
+  o.file("styles.css", epubCss(layout));
   o.file("images/cover.jpg", coverJpg);
   o.file(
     "cover.xhtml",
-    page(title, `<section class="cover" epub:type="cover"><img src="images/cover.jpg" alt="${x(title)} 표지"/></section>`, {
-      bodyClass: "cover",
-    }),
+    page(title, `<section class="cover" epub:type="cover"><img src="images/cover.jpg" alt="${x(title)} 표지"/></section>`, { bodyClass: "cover" }),
   );
   o.file(
     "title.xhtml",
@@ -97,19 +85,26 @@ ${book.subtitle ? `<p class="s">${x(book.subtitle)}</p>` : ""}
     ),
   );
 
-  const chapterFiles = chapters.map((c, i) => {
-    const file = `ch${String(i + 1).padStart(2, "0")}.xhtml`;
-    o.file(
-      file,
-      page(
-        c.title,
-        `<section epub:type="chapter" id="c${i + 1}">
-<h1><span class="no">${i + 1}장</span>${x(c.title)}</h1>
-${mdToXhtml(c.contentMd || "(본문이 아직 없습니다)")}
-</section>`,
-      ),
-    );
-    return { file, title: `${i + 1}장. ${c.title}`, id: `ch${i + 1}` };
+  // 본문 단위 → 파일. 그림은 실제 있는 것만 넣고, 없으면 대체 글로 바꾼다.
+  const usedAssets = new Map<string, string>(); // href → media type
+  const files = units.map((u) => {
+    const file = epubFileOf(u);
+    let html = unitHtml(u);
+    html = html.replace(/<img src="(assets\/[^"]+)" alt="([^"]*)"\/>/g, (m, src: string, alt: string) => {
+      const name = src.slice("assets/".length);
+      const abs = path.join(input.bookRoot, "assets", name);
+      const type = MEDIA[path.extname(name).toLowerCase()];
+      if (!type || !fs.existsSync(abs)) return `<span class="img-missing">[그림: ${alt || x(name)}]</span>`;
+      if (!usedAssets.has(src)) {
+        usedAssets.set(src, type);
+        o.file(src, fs.readFileSync(abs));
+      }
+      return m;
+    });
+    const epubType = u.kind === "part" ? "part" : u.kind === "answers" ? "backmatter" : u.role === "front" ? "preface" : "chapter";
+    const t = u.kind === "chapter" ? u.title : u.title;
+    o.file(file, page(t, html.replace(/^<section /, `<section epub:type="${epubType}" `)));
+    return { file, unit: u, id: `u-${file.replace(/\.xhtml$/, "")}` };
   });
 
   o.file(
@@ -120,12 +115,42 @@ ${mdToXhtml(c.contentMd || "(본문이 아직 없습니다)")}
 <p class="t">${x(title)}</p>
 <p>발행일 ${x(date)}<br/>지은이 ${x(author)}<br/>펴낸곳 ${x(publisher)}</p>
 <p>이 책의 저작권은 지은이에게 있습니다. 저작권자의 허락 없이 내용의 전부 또는 일부를 복제·전재할 수 없습니다.</p>
-<p>이 책은 AI 글쓰기 도구의 도움을 받아 제작되었습니다.</p>
+${book.source === "ai" ? "<p>이 책은 AI 글쓰기 도구의 도움을 받아 제작되었습니다.</p>" : ""}
 </section>`,
     ),
   );
 
-  const navItems = chapterFiles.map((c) => `<li><a href="${c.file}">${x(c.title)}</a></li>`).join("\n");
+  // 목차: 부 > 장 > (절). 앞부분(머리말)은 맨 앞에 평평하게.
+  const label = (u: Unit) => (u.kind === "chapter" && u.label ? `${u.label}. ${u.title}` : u.title);
+  const secItems = (f: (typeof files)[number]) =>
+    layout.tocDepth === 2 && f.unit.kind === "chapter"
+      ? f.unit.headings
+          .filter((h) => h.depth === 2)
+          .map((h) => `<li><a href="${f.file}#${h.id}">${x(h.text)}</a></li>`)
+          .join("\n")
+      : "";
+  const navLines: string[] = [];
+  let openPart = false;
+  for (const f of files) {
+    const u = f.unit;
+    if (u.kind === "part") {
+      if (openPart) navLines.push("</ol></li>");
+      navLines.push(`<li><a href="${f.file}">${x(u.title)}</a><ol>`);
+      openPart = true;
+      continue;
+    }
+    if (u.kind === "answers" && openPart) {
+      navLines.push("</ol></li>");
+      openPart = false;
+    }
+    const secs = secItems(f);
+    navLines.push(`<li><a href="${f.file}">${x(label(u))}</a>${secs ? `<ol>${secs}</ol>` : ""}</li>`);
+  }
+  if (openPart) navLines.push("</ol></li>");
+  // 부 안에 장이 하나도 없으면 빈 <ol>이 생겨 EPUBCheck 오류 → 제거
+  const navHtml = navLines.join("\n").replace(/<ol><\/ol><\/li>/g, "</li>");
+  const firstBody = files.find((f) => f.unit.kind !== "part" && !(f.unit.kind === "chapter" && f.unit.role === "front"))?.file ?? "title.xhtml";
+
   o.file(
     "nav.xhtml",
     page(
@@ -133,18 +158,18 @@ ${mdToXhtml(c.contentMd || "(본문이 아직 없습니다)")}
       `<nav epub:type="toc" id="toc"><h1>목차</h1>
 <ol>
 <li><a href="title.xhtml">${x(title)}</a></li>
-${navItems}
+${navHtml}
 <li><a href="colophon.xhtml">판권</a></li>
 </ol></nav>
 <nav epub:type="landmarks" hidden="hidden"><ol>
 <li><a epub:type="cover" href="cover.xhtml">표지</a></li>
 <li><a epub:type="toc" href="nav.xhtml">목차</a></li>
-<li><a epub:type="bodymatter" href="${chapterFiles[0]?.file ?? "title.xhtml"}">본문</a></li>
+<li><a epub:type="bodymatter" href="${firstBody}">본문</a></li>
 </ol></nav>`,
     ),
   );
 
-  // 구형 리더 호환용 NCX
+  // 구형 리더 호환용 NCX (평평한 목록)
   o.file(
     "toc.ncx",
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -152,11 +177,12 @@ ${navItems}
 <head><meta name="dtb:uid" content="${x(id)}"/></head>
 <docTitle><text>${x(title)}</text></docTitle>
 <navMap>
-${chapterFiles.map((c, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><navLabel><text>${x(c.title)}</text></navLabel><content src="${c.file}"/></navPoint>`).join("\n")}
+${files.map((f, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><navLabel><text>${x(label(f.unit))}</text></navLabel><content src="${f.file}"/></navPoint>`).join("\n")}
 </navMap>
 </ncx>`,
   );
 
+  let assetNo = 0;
   o.file(
     "content.opf",
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -179,14 +205,15 @@ ${chapterFiles.map((c, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><na
 <item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>
 <item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>
 <item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>
-${chapterFiles.map((c) => `<item id="${c.id}" href="${c.file}" media-type="application/xhtml+xml"/>`).join("\n")}
+${files.map((f) => `<item id="${f.id}" href="${f.file}" media-type="application/xhtml+xml"/>`).join("\n")}
+${[...usedAssets].map(([href, type]) => `<item id="img${++assetNo}" href="${x(href)}" media-type="${type}"/>`).join("\n")}
 <item id="colophon" href="colophon.xhtml" media-type="application/xhtml+xml"/>
 </manifest>
 <spine toc="ncx">
 <itemref idref="cover" linear="yes"/>
 <itemref idref="title"/>
 <itemref idref="nav"/>
-${chapterFiles.map((c) => `<itemref idref="${c.id}"/>`).join("\n")}
+${files.map((f) => `<itemref idref="${f.id}"/>`).join("\n")}
 <itemref idref="colophon"/>
 </spine>
 </package>`,

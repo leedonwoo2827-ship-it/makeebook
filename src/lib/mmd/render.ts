@@ -207,7 +207,8 @@ export function renderMmd(md: string, opts: RenderOptions = {}): RenderResult {
 
   const renderAnswer = (args: string, inner: Seg[]) => {
     const [head, ...tagParts] = args.split("|");
-    const [n = "", key = ""] = head.trim().split(/\s+/);
+    const [rawN = "", key = ""] = head.trim().split(/\s+/);
+    const n = rawN.replace(/[^\w가-힣-]/g, "");
     const tags = tagParts.join("|").trim();
     const href = opts.questionHref?.(n);
     const no = href ? `<a class="ans-no" href="${href}">${escapeXml(n)}.</a>` : `<span class="ans-no">${escapeXml(n)}.</span>`;
