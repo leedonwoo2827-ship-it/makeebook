@@ -16,10 +16,11 @@
 
 export const CHOICE_MARKS = "①②③④⑤⑥⑦⑧⑨⑩";
 const CHOICE_START = /^\s*([①②③④⑤⑥⑦⑧⑨⑩])\s*/;
-const QUESTION_START = /^\s*(?:\*\*)?\s*(?:문제\s*)?(\d{1,3})\s*[.)]\s*(?:\*\*)?\s*(\S.*)?$/;
-const ANSWER_INLINE = /^\s*(?:\*\*)?\s*(\d{1,3})\s*[.)]?\s*(?:\*\*)?\s*(?:\*\*)?\s*정답\s*[:：]?\s*(?:\*\*)?\s*([①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}|[OX○×])\s*(?:\*\*)?\s*(.*)$/;
+// 숫자 뒤 마침표는 turndown이 "1\." 로 이스케이프하기도 한다
+const QUESTION_START = /^\s*(?:\*\*)?\s*(?:문제\s*)?(\d{1,3})\s*\\?[.)]\s*(?:\*\*)?\s*(\S.*)?$/;
+const ANSWER_INLINE = /^\s*(?:\*\*)?\s*(\d{1,3})\s*\\?[.)]?\s*(?:\*\*)?\s*(?:\*\*)?\s*정답\s*[:：]?\s*(?:\*\*)?\s*([①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}|[OX○×])\s*(?:\*\*)?\s*(.*)$/;
 const ANSWER_KEY_ONLY = /^\s*(?:\*\*)?\s*정답\s*[:：]?\s*(?:\*\*)?\s*([①②③④⑤⑥⑦⑧⑨⑩]|\d{1,2}|[OX○×])\s*(?:\*\*)?\s*(.*)$/;
-const NUMBER_ONLY = /^\s*(?:\*\*)?\s*(\d{1,3})\s*[.)]\s*(?:\*\*)?\s*$/;
+const NUMBER_ONLY = /^\s*(?:\*\*)?\s*(\d{1,3})\s*\\?[.)]\s*(?:\*\*)?\s*$/;
 
 /** "① 가 ② 나 ③ 다" 처럼 한 줄에 붙은 보기를 줄마다 나눈다 */
 export function splitInlineChoices(line: string): string[] {
@@ -102,17 +103,30 @@ export function normalizeMmd(md: string): string {
       continue;
     }
 
-    // ── 문제 블록: 번호 줄 뒤 12줄 안에 ①로 시작하는 보기가 있어야 한다 ──
+    // ── 문제 블록: 번호 줄 뒤 (빈 줄 빼고) 24줄 안에 ①로 시작하는 보기가 있어야 한다 ──
+    // 지문 안의 번호 목록(1. 2. 3.)은 문제로 보지 않는다: 다음 문제 번호(n+1)가 나올 때만 끊는다
     const qm = QUESTION_START.exec(line);
     if (qm && !/^\s*정답/.test(qm[2] ?? "")) {
       let firstChoice = -1;
-      for (let k = i + 1; k < Math.min(lines.length, i + 14); k++) {
+      let seen = 0;
+      const nextNo = Number(qm[1]) + 1;
+      let inner = 0; // 지문 안 번호 목록이 1부터 다시 시작하면 그 번호를 따라간다
+      for (let k = i + 1; k < lines.length && seen < 24; k++) {
         const l = lines[k];
+        if (!l.trim()) continue;
+        seen++;
         if (CHOICE_START.test(l)) {
           firstChoice = k;
           break;
         }
-        if (isBoundary(l) || (k > i + 1 && QUESTION_START.test(l) && !CHOICE_START.test(l) && /^\s*(?:\*\*)?\s*(?:문제\s*)?\d{1,3}\s*[.)]/.test(l))) break;
+        if (isBoundary(l) || ANSWER_INLINE.test(l)) break;
+        const other = QUESTION_START.exec(l);
+        if (other) {
+          const no = Number(other[1]);
+          if (no === 1 && nextNo > 2) inner = 1;
+          else if (inner && no === inner + 1) inner = no;
+          else if (no === nextNo) break;
+        }
       }
       if (firstChoice > 0) {
         const stem = [qm[2] ?? "", ...lines.slice(i + 1, firstChoice)];
