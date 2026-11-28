@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "setup:tools": "node scripts/setup-tools.mjs",
     "setup": "npx playwright install chromium && node scripts/setup-tools.mjs",
-    "smoke:export": "tsx scripts/smoke-export.mts"
+    "smoke:export": "tsx scripts/smoke-export.mts",
+    "smoke:structure": "tsx scripts/smoke-structure.mts"
   },
   "dependencies": {
     "@fontsource/nanum-myeongjo": "^5.3.0",

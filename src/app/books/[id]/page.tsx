@@ -14,11 +14,19 @@ import { TypesetTab } from "@/components/workspace/TypesetTab";
 import type { BookPayload } from "@/lib/api";
 import { useMe } from "@/components/me";
 import { mmdStats } from "@/lib/mmd/normalize";
+import { ReviewTab } from "@/components/workspace/ReviewTab";
+import { stageAtLeast } from "@/lib/structure";
+
+const MS_TABS = ["outline", "manuscript", "polish", "proof", "shape", "copyedit"];
 
 const TYPE_LABEL: Record<string, string> = { practical: "실용·자기계발서", exam: "수험·교재 요약서", essay: "에세이·교양", story: "동화·소설" };
 const TABS = [
-  { id: "outline", label: "목차" },
-  { id: "manuscript", label: "원고" },
+  { id: "outline", label: "뿌리" },
+  { id: "manuscript", label: "집필" },
+  { id: "polish", label: "다듬기·탈고" },
+  { id: "proof", label: "교정" },
+  { id: "shape", label: "모양 교정" },
+  { id: "copyedit", label: "교열" },
   { id: "typeset", label: "조판" },
   { id: "cover", label: "표지" },
   { id: "metadata", label: "스토어 정보" },
@@ -67,7 +75,11 @@ export default function Workspace() {
   useEffect(() => {
     if (!data || tabTouched) return;
     const s = data.book.status;
-    setTab(s === "writing" || s === "written" ? "manuscript" : "outline");
+    const st = data.book.stage;
+    setTab(
+      st === "locked" ? "typeset" : st === "copyedit" ? "copyedit" : st === "shape" ? "shape" : st === "proof" ? "proof"
+        : s === "writing" || s === "written" || s === "awaiting_choice" ? "manuscript" : "outline",
+    );
   }, [data, tabTouched]);
 
   if (notFound) {
@@ -137,7 +149,7 @@ export default function Workspace() {
             })()
           ) : (
             <div className="mt-4 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-              <Mini label="진행" value={`${done}/${chapters.length || book.chapterCount}장`} />
+              <Mini label="진행" value={`${done}/${chapters.length || book.chapterCount}${data.structure.unitName}`} />
               <Mini label="분량" value={`${stats.chars.toLocaleString()}자`} />
               <Mini label="AI 작업 시간" value={stats.durationMs ? fmtDuration(stats.durationMs) : "-"} />
               <Mini
@@ -161,11 +173,17 @@ export default function Workspace() {
               {queue.pending.length > 0 && <div className="mt-1 text-[12px] text-muted">다음: {queue.pending.join(", ")}</div>}
               <div className="mt-1 text-[12px] text-muted">창을 닫아도 계속 진행됩니다</div>
             </div>
+          ) : book.status === "awaiting_choice" && me?.ai ? (
+            <button className="btn btn-primary btn-lg" onClick={() => { setTab("manuscript"); setTabTouched(true); }}>다음 전개 고르기 →</button>
           ) : !me?.ai ? (
             <button className="btn btn-primary btn-lg" onClick={() => { setTab("typeset"); setTabTouched(true); }}>조판 보기 →</button>
           ) : book.status === "outline_ready" || ((book.status === "error" || book.status === "paused") && chapters.length > 0 && done < chapters.length) ? (
             <button className="btn btn-primary btn-lg" disabled={busy} onClick={startWriting}>
               {done > 0 ? "남은 장 이어 쓰기" : "본문 쓰기 시작 →"}
+            </button>
+          ) : book.status === "written" && book.stage !== "locked" ? (
+            <button className="btn btn-primary btn-lg" onClick={() => { setTab((book.stage || "polish") as TabId); setTabTouched(true); }}>
+              {book.stage ? "원고 다듬기 이어서 →" : "다듬기·탈고 →"}
             </button>
           ) : book.status === "written" ? (
             <button className="btn btn-primary btn-lg" onClick={() => { setTab("export"); setTabTouched(true); }}>
@@ -182,16 +200,40 @@ export default function Workspace() {
         </div>
       </section>
 
-      <div role="tablist" className="flex flex-wrap border-b border-line">
-        {TABS.filter((t) => !(t.id === "log" && (me?.mode === "hosted" || book.source === "import"))).map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => { setTab(t.id); setTabTouched(true); }}>
-            {t.label}
-          </button>
-        ))}
+      <div role="tablist" className="flex flex-wrap items-end border-b border-line">
+        {TABS.filter((t) => !(t.id === "log" && (me?.mode === "hosted" || book.source === "import"))).map((t, k) => {
+          const step = MS_TABS.indexOf(t.id);
+          const doneStep =
+            t.id === "outline" ? chapters.length > 0
+              : t.id === "manuscript" ? chapters.length > 0 && done === chapters.length
+              : t.id === "polish" ? stageAtLeast(book.stage, "proof")
+              : t.id === "proof" ? stageAtLeast(book.stage, "shape")
+              : t.id === "shape" ? stageAtLeast(book.stage, "copyedit")
+              : t.id === "copyedit" ? book.stage === "locked"
+              : false;
+          return (
+            <span key={t.id} className="flex items-end">
+              {k === MS_TABS.length && <span className="mx-2 mb-2.5 h-5 w-px bg-line" aria-hidden />}
+              <button role="tab" aria-selected={tab === t.id} className="tab" onClick={() => { setTab(t.id); setTabTouched(true); }}>
+                {step >= 0 && <span className={`mr-1 text-[11px] ${doneStep ? "text-[var(--ok)]" : "text-muted"}`}>{doneStep ? "✓" : step + 1}</span>}
+                {t.label}
+              </button>
+            </span>
+          );
+        })}
       </div>
 
       {tab === "outline" && <OutlineTab data={data} working={working} onData={setData} toast={toast.show} onStart={startWriting} />}
       {tab === "manuscript" && <ManuscriptTab data={data} onData={setData} toast={toast.show} />}
+      {(tab === "polish" || tab === "proof" || tab === "shape" || tab === "copyedit") && (
+        <ReviewTab key={tab} stage={tab} data={data} onData={setData} toast={toast.show} goTab={(t) => { setTab(t as TabId); setTabTouched(true); }} />
+      )}
+      {tab === "typeset" && book.stage !== "locked" && book.source !== "import" && (
+        <p className="rounded-xl bg-gold-soft/60 px-4 py-3 text-[13px] text-gold-ink">
+          아직 원고가 확정되지 않았습니다. 조판은 지금도 볼 수 있지만, 교정·교열 뒤 <b>원고 확정</b>을 하면 판이 바뀌지 않습니다.{" "}
+          <button className="font-bold underline" onClick={() => { setTab("copyedit"); setTabTouched(true); }}>교열 탭으로</button>
+        </p>
+      )}
       {tab === "typeset" && <TypesetTab data={data} onData={setData} toast={toast.show} />}
       {tab === "cover" && <CoverTab data={data} onData={setData} toast={toast.show} />}
       {tab === "metadata" && <MetadataTab data={data} onData={setData} toast={toast.show} />}

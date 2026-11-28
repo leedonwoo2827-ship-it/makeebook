@@ -32,6 +32,14 @@ export const books = sqliteTable("books", {
   unlocked: integer("unlocked").notNull().default(0),
   /** 호스팅 모드에서 책 주인 (로컬은 빈 값) */
   ownerId: text("owner_id").notNull().default(""),
+  /** 책 구조 (프리셋·총 쪽수·권 수·장/화 수·절 수·방향 고르기) — src/lib/structure.ts */
+  structureJson: text("structure_json").notNull().default(""),
+  /** 뿌리: 기획 의도·독자·문체·인물·세계관·줄거리 흐름. 집필 프롬프트에 항상 들어간다 */
+  bibleMd: text("bible_md").notNull().default(""),
+  /** 권별 큰 줄기 [{title, arc}] (연재·다권) */
+  volumesJson: text("volumes_json").notNull().default(""),
+  /** 원고 단계: '' (기획·집필·다듬기) → proof(교정) → shape(모양 교정) → copyedit(교열) → locked(원고 확정) */
+  stage: text("stage").notNull().default(""),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
@@ -54,7 +62,36 @@ export const chapters = sqliteTable("chapters", {
   role: text("role").notNull().default("body"),
   /** 가져온 원본 파일 이름 */
   sourceFile: text("source_file").notNull().default(""),
+  /** 몇 권에 속하는지 (1부터) */
+  volume: integer("volume").notNull().default(1),
+  /** 연재: 이 화 끝 시점의 인물·관계·떡밥·장소 요약 (다음 화 문맥) */
+  storyState: text("story_state").notNull().default(""),
+  /** 연재: 이 화를 쓰기 전에 고를 전개 방향 {options:[{title,plan}], chosen} */
+  branchJson: text("branch_json").notNull().default(""),
   updatedAt: integer("updated_at").notNull(),
+});
+
+/** 다듬기·교정·모양 교정·교열 제안 (기존문구 → 수정문구) */
+export const edits = sqliteTable("edits", {
+  id: text("id").primaryKey(),
+  bookId: text("book_id").notNull(),
+  chapterId: text("chapter_id").notNull(),
+  stage: text("stage").notNull(), // polish | proof | shape | copyedit
+  kind: text("kind").notNull().default(""),
+  before: text("before").notNull().default(""),
+  after: text("after"), // null = 고칠 문구 없이 확인만 필요한 지적
+  note: text("note").notNull().default(""),
+  status: text("status").notNull().default("pending"), // pending | accepted | rejected | stale
+  createdAt: integer("created_at").notNull(),
+});
+
+/** 탈고·원고 확정 시점의 원고 동결본 */
+export const snapshots = sqliteTable("snapshots", {
+  id: text("id").primaryKey(),
+  bookId: text("book_id").notNull(),
+  label: text("label").notNull(),
+  json: text("json").notNull(),
+  createdAt: integer("created_at").notNull(),
 });
 
 /** 책에 들어가는 그림 파일. 실제 파일은 data/books/{bookId}/assets/{name} */
@@ -107,3 +144,5 @@ export type Chapter = typeof chapters.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
 export type Asset = typeof assets.$inferSelect;
 export type User = typeof users.$inferSelect;
+export type Edit = typeof edits.$inferSelect;
+export type Snapshot = typeof snapshots.$inferSelect;

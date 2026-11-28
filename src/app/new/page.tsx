@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { api, useToast } from "@/components/ui";
 import { useMe } from "@/components/me";
 import Link from "next/link";
+import { StructurePicker } from "@/components/workspace/StructurePicker";
+import { PRESETS, type Structure } from "@/lib/structure";
 
 const TYPES = [
   { id: "practical", label: "실용·자기계발서", hint: "노하우를 단계별로. 사례·체크리스트 포함", example: "30대 직장인을 위한 퇴근 후 2시간 시간관리", audience: "자기계발에 관심 있는 20~40대 직장인", tone: "친근하고 실용적으로" },
@@ -26,9 +28,6 @@ export default function NewBook() {
     audience: "",
     tone: "",
     notes: "",
-    chapterCount: 4,
-    chapterLength: "short",
-    sectionCount: 0,
     provider: "claude",
     model: "sonnet",
     author: "",
@@ -37,6 +36,7 @@ export default function NewBook() {
   const set = (k: keyof typeof f, v: string | number) => setF((s) => ({ ...s, [k]: v }));
   const type = TYPES.find((t) => t.id === f.type)!;
   const me = useMe();
+  const [structure, setStructure] = useState<Structure>(() => PRESETS.single.make());
 
   useEffect(() => {
     api<{ providers: Provider[] }>("/api/providers").then((d) => setProviders(d.providers)).catch(() => {});
@@ -60,7 +60,7 @@ export default function NewBook() {
       } catch {
         /* 무시 */
       }
-      const r = await api<{ id: string }>("/api/books", { method: "POST", json: f });
+      const r = await api<{ id: string }>("/api/books", { method: "POST", json: { ...f, structure } });
       router.push(`/books/${r.id}`);
     } catch (err) {
       toast.show((err as Error).message, true);
@@ -83,7 +83,7 @@ export default function NewBook() {
       <div>
         <span className="pill pill-gold">1단계 · 기획</span>
         <h1 className="mt-3 text-[28px] font-extrabold">새 책 만들기</h1>
-        <p className="text-[14px] text-muted">기획을 입력하면 AI가 제목과 목차를 먼저 제안합니다. 목차를 확인·수정한 뒤 본문을 씁니다.</p>
+        <p className="text-[14px] text-muted">기획과 구조를 정하면 AI가 제목·설정집·목차(뿌리)를 먼저 제안합니다. 뿌리를 확인·수정한 뒤 본문을 씁니다.</p>
       </div>
 
       <section className="card space-y-4 p-6">
@@ -93,7 +93,10 @@ export default function NewBook() {
             <button
               type="button"
               key={t.id}
-              onClick={() => set("type", t.id)}
+              onClick={() => {
+                set("type", t.id);
+                if (t.id === "story" && structure.preset === "single") setStructure({ ...structure, unitName: "화" });
+              }}
               className={`rounded-xl border p-4 text-left transition ${f.type === t.id ? "border-navy bg-[#f2f6fb] ring-2 ring-navy/15" : "border-line hover:border-navy/40"}`}
             >
               <div className="font-bold text-ink">{t.label}</div>
@@ -122,59 +125,11 @@ export default function NewBook() {
       </section>
 
       <section className="card space-y-4 p-6">
-        <h2 className="text-[16px] font-bold">분량</h2>
-        <div className="flex rounded-lg bg-bg p-1 text-[13.5px] font-bold">
-          {[
-            { v: 0, label: "짧은 책 (장 단위로 쓰기)" },
-            { v: 5, label: "단행본 300~400쪽 (장 → 절 단위로 쓰기)" },
-          ].map((o) => (
-            <button
-              key={o.v}
-              type="button"
-              onClick={() => setF((s) => ({ ...s, sectionCount: o.v, chapterCount: o.v ? 16 : 4, chapterLength: o.v ? "medium" : "short" }))}
-              className={`flex-1 rounded-md px-3 py-2 ${(f.sectionCount > 0) === (o.v > 0) ? "bg-white text-navy shadow-sm" : "text-muted"}`}
-            >
-              {o.label}
-            </button>
-          ))}
+        <div>
+          <h2 className="text-[16px] font-bold">책 구조</h2>
+          <p className="text-[12.5px] text-muted">분량과 나누는 방식을 고르세요. 숫자는 뒤에서(뿌리 탭) 바꿀 수 있습니다.</p>
         </div>
-        <div className={`grid gap-4 ${f.sectionCount ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-          <label className="field">
-            <span>장 수</span>
-            <select className="select" value={f.chapterCount} onChange={(e) => set("chapterCount", Number(e.target.value))}>
-              {(f.sectionCount ? [8, 10, 12, 14, 16, 18, 20, 24, 30] : [3, 4, 6, 8, 10, 12, 15]).map((n) => (
-                <option key={n} value={n}>{n}장{!f.sectionCount && n <= 4 ? " (테스트·짧은 책)" : ""}</option>
-              ))}
-            </select>
-          </label>
-          {f.sectionCount > 0 && (
-            <label className="field">
-              <span>장마다 절 수</span>
-              <select className="select" value={f.sectionCount} onChange={(e) => set("sectionCount", Number(e.target.value))}>
-                {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}절</option>)}
-              </select>
-            </label>
-          )}
-          <label className="field">
-            <span>{f.sectionCount ? "절당 분량" : "장당 분량"}</span>
-            <select className="select" value={f.chapterLength} onChange={(e) => set("chapterLength", e.target.value)}>
-              <option value="short">짧게 (약 2,000자)</option>
-              <option value="medium">보통 (약 4,000자)</option>
-              <option value="long">길게 (약 6,000자)</option>
-            </select>
-          </label>
-        </div>
-        {(() => {
-          const per = { short: 2000, medium: 4000, long: 6000 }[f.chapterLength] ?? 2000;
-          const units = f.sectionCount ? f.chapterCount * f.sectionCount : f.chapterCount;
-          const chars = units * per;
-          return (
-            <p className="rounded-lg bg-bg px-3 py-2 text-[12.5px] text-muted">
-              예상 분량: 약 {chars.toLocaleString()}자 · 4×6배판·신국판 기준 약 {Math.round(chars / 1000).toLocaleString()}쪽 · AI 호출 약 {units + (f.sectionCount ? 2 : 2)}번
-              {f.sectionCount > 0 && " · 구독 사용량 한도에 걸리면 자동으로 멈췄다가 이어 씁니다 (여러 시간에 걸쳐 완성될 수 있음)"}
-            </p>
-          );
-        })()}
+        <StructurePicker value={structure} onChange={setStructure} />
       </section>
 
       <section className="card space-y-4 p-6">
@@ -217,7 +172,7 @@ export default function NewBook() {
       <div className="flex items-center justify-end gap-2">
         <button type="button" className="btn btn-outline" onClick={() => router.back()}>취소</button>
         <button className="btn btn-primary btn-lg" disabled={busy}>
-          {busy ? <><span className="spinner" /> 시작하는 중…</> : "목차 만들기 →"}
+          {busy ? <><span className="spinner" /> 시작하는 중…</> : "뿌리(설정집·목차) 만들기 →"}
         </button>
       </div>
       {toast.node}

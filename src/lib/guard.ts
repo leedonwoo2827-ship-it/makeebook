@@ -13,3 +13,9 @@ export async function guardBook(req: Request, id: string, opts: { ai?: boolean }
   if (opts.ai && HOSTED) return bad("이 서비스에서는 AI 집필을 제공하지 않습니다. 원고 파일을 가져와 조판하세요.", 403);
   return null;
 }
+
+/** 원고 확정(locked) 뒤에는 본문을 바꿀 수 없다 */
+export function lockedDeny(id: string): Response | null {
+  const b = getBook(id);
+  return b?.stage === "locked" ? bad("원고가 확정되어 고칠 수 없습니다. 교열 탭에서 '확정 풀기'를 먼저 하세요.", 409) : null;
+}

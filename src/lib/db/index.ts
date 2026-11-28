@@ -84,6 +84,27 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS edits (
+  id TEXT PRIMARY KEY,
+  book_id TEXT NOT NULL,
+  chapter_id TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT '',
+  before TEXT NOT NULL DEFAULT '',
+  after TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS edits_book ON edits(book_id, stage);
+CREATE TABLE IF NOT EXISTS snapshots (
+  id TEXT PRIMARY KEY,
+  book_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  json TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS snapshots_book ON snapshots(book_id);
 `;
 
 /** v1 DB에 v2 열을 더한다 (없을 때만) */
@@ -97,6 +118,13 @@ const ADD_COLUMNS: [string, string, string][] = [
   ["books", "section_count", "INTEGER NOT NULL DEFAULT 0"],
   ["books", "unlocked", "INTEGER NOT NULL DEFAULT 0"],
   ["chapters", "sections_json", "TEXT NOT NULL DEFAULT ''"],
+  ["books", "structure_json", "TEXT NOT NULL DEFAULT ''"],
+  ["books", "bible_md", "TEXT NOT NULL DEFAULT ''"],
+  ["books", "volumes_json", "TEXT NOT NULL DEFAULT ''"],
+  ["books", "stage", "TEXT NOT NULL DEFAULT ''"],
+  ["chapters", "volume", "INTEGER NOT NULL DEFAULT 1"],
+  ["chapters", "story_state", "TEXT NOT NULL DEFAULT ''"],
+  ["chapters", "branch_json", "TEXT NOT NULL DEFAULT ''"],
 ];
 
 function migrate(sqlite: Database.Database) {

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
 import { nanoid } from "nanoid";
-import { createBook, replaceOutline, updateBook, updateChapter } from "../books";
+import { createBook, replaceOutline, setChapterContent, updateBook, updateChapter } from "../books";
 import { normalizeMmd, mmdStats } from "../mmd/normalize";
 import { DATA_DIR, bookDir, ensureDir } from "../paths";
 import { defaultLayout } from "../typeset/layout";
@@ -223,7 +223,7 @@ async function runImport(job: Job, files: InputFile[], split: SplitMode) {
  * 이미 있는 책에 원고 파일을 다시 넣는다 (외부 AI로 장을 써 온 경우).
  * 파일 이름 앞 번호(01-…)가 있으면 그 번째 장, 없으면 제목이 같은 장을 바꾼다.
  */
-export async function reimportIntoBook(bookId: string, files: InputFile[]) {
+export async function reimportIntoBook(bookId: string, files: InputFile[], opts: { dryRun?: boolean } = {}) {
   const { docs, archive, warnings } = await expand(files);
   if (!docs.length) throw new Error("원고 파일이 없습니다");
   const sink = makeSink(path.join(bookDir(bookId), "assets"), archive, `r${nanoid(4)}-`);
@@ -231,11 +231,15 @@ export async function reimportIntoBook(bookId: string, files: InputFile[]) {
   const chapters = getChapters(bookId);
   const replaced: string[] = [];
   const skipped: string[] = [];
+  const changes: { idx: number; title: string; beforeChars: number; afterChars: number; same: boolean }[] = [];
   for (const d of docs) {
+    const base = d.name.replace(/^.*[\/]/, "");
+    if (/^점검목록\.md$/i.test(base)) continue; // 원고 내보내기에 딸린 목록
     const conv = await convertOne(d.name, d.data, sink, () => undefined);
     warnings.push(...conv.warnings.map((w) => `${d.name}: ${w}`));
-    const parts = splitDoc(conv, "auto");
-    const num = /^(\d{1,3})[\s._-]/.exec(d.name.replace(/^.*[\/]/, ""));
+    const num = /^(\d{1,3})[\s._-]/.exec(base);
+    // 번호 붙은 파일은 파일 하나 = 장 하나 (## 절 제목에서 나누지 않는다)
+    const parts = splitDoc(conv, num ? "file" : "auto");
     parts.forEach((c, k) => {
       let target = num && parts.length === 1 ? chapters[Number(num[1]) - 1] : undefined;
       target ??= chapters.find((x) => x.title.replace(/\s/g, "") === c.title.replace(/\s/g, ""));
@@ -243,14 +247,17 @@ export async function reimportIntoBook(bookId: string, files: InputFile[]) {
         skipped.push(`${d.name}${parts.length > 1 ? ` (${k + 1})` : ""}: "${c.title}"와 맞는 장이 없습니다`);
         return;
       }
-      updateChapter(bookId, target.idx, { contentMd: normalizeMmd(c.contentMd), status: "done", error: null });
+      const md = normalizeMmd(c.contentMd);
+      changes.push({ idx: target.idx, title: target.title, beforeChars: target.contentMd.length, afterChars: md.length, same: md.trim() === target.contentMd.trim() });
+      if (!opts.dryRun) setChapterContent(bookId, target.idx, md);
       replaced.push(`${target.idx + 1}. ${target.title}`);
     });
   }
+  if (opts.dryRun) return { replaced, skipped, changes, warnings: warnings.slice(0, 20) };
   const all = getChapters(bookId);
   if (all.length && all.every((c) => c.contentMd.trim())) updateBook(bookId, { status: "written", error: null });
   else updateBook(bookId, {});
-  return { replaced, skipped, warnings: warnings.slice(0, 20) };
+  return { replaced, skipped, changes, warnings: warnings.slice(0, 20) };
 }
 
 export interface ConfirmInput {
