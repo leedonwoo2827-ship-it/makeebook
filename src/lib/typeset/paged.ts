@@ -73,7 +73,10 @@ export interface PagedDocInput {
 }
 
 export function buildPagedDoc(input: PagedDocInput): { html: string; hasAnswersDoc: boolean } {
-  const { book, layout, target, mode } = input;
+  const { book, target, mode } = input;
+  // 전자책은 별책이 없으므로 '별책' 정답·해설은 책 뒤에 넣는다 (EPUB과 같게)
+  const layout: typeof input.layout =
+    target === "ebook" && !input.answersOnly && input.layout.answerMode === "separate" ? { ...input.layout, answerMode: "bookEnd" } : input.layout;
   const a = assembleBook(input.chapters, { layout, chapterNumbers: input.chapterNumbers ?? layout.chapterNumbers, only: input.only });
   const title = book.title || "제목 없음";
   const author = book.author || "저자 미상";

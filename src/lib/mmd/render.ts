@@ -206,7 +206,9 @@ export function renderMmd(md: string, opts: RenderOptions = {}): RenderResult {
         buf = [];
       };
       for (const line of seg.text.split("\n")) {
-        if (CHOICE_MARKS.includes(line.trim()[0] ?? "")) {
+        // 빈 줄은 보기가 아니다 ("①②".includes("")는 항상 true라 빈 줄이 'undefined' 보기로 찍혔다)
+        const head = line.trim()[0];
+        if (head && CHOICE_MARKS.includes(head)) {
           flushBuf();
           choices.push(line);
         } else {
