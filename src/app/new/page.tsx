@@ -37,9 +37,20 @@ export default function NewBook() {
   const type = TYPES.find((t) => t.id === f.type)!;
   const me = useMe();
   const [structure, setStructure] = useState<Structure>(() => PRESETS.single.make());
+  const [imageOk, setImageOk] = useState(true);
 
   useEffect(() => {
-    api<{ providers: Provider[] }>("/api/providers").then((d) => setProviders(d.providers)).catch(() => {});
+    api<{ providers: Provider[]; image?: { ok: boolean } }>("/api/providers")
+      .then((d) => {
+        setProviders(d.providers);
+        setImageOk(!!d.image?.ok);
+      })
+      .catch(() => {});
+    // 첫 화면 한 줄 입력창에서 넘어온 주제·종류
+    const q = new URLSearchParams(window.location.search);
+    const qt = q.get("topic");
+    const qy = q.get("type");
+    if (qt || qy) setF((s) => ({ ...s, topic: qt ?? s.topic, type: qy && TYPES.some((t) => t.id === qy) ? qy : s.type }));
     try {
       const saved = JSON.parse(localStorage.getItem("makeebook:author") ?? "{}");
       setF((s) => ({ ...s, author: saved.author ?? "", publisher: saved.publisher ?? "" }));
@@ -129,7 +140,7 @@ export default function NewBook() {
           <h2 className="text-[16px] font-bold">책 구조</h2>
           <p className="text-[12.5px] text-muted">분량과 나누는 방식을 고르세요. 숫자는 뒤에서(뿌리 탭) 바꿀 수 있습니다.</p>
         </div>
-        <StructurePicker value={structure} onChange={setStructure} />
+        <StructurePicker value={structure} onChange={setStructure} imageOk={imageOk} />
       </section>
 
       <section className="card space-y-4 p-6">

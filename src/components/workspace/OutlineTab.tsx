@@ -127,7 +127,7 @@ export function OutlineTab({ data, working, onData, toast, onStart }: TabProps &
           </div>
           {editStruct && (
             <div className="space-y-3 border-t border-line pt-3">
-              <StructurePicker value={editStruct} onChange={setEditStruct} compact />
+              <StructurePicker value={editStruct} onChange={setEditStruct} compact imageOk={data.imageEngine.ok} />
               <p className="text-[12px] text-muted">이미 만든 목차·본문은 그대로입니다. 바뀐 분량·절 수는 앞으로 쓰는 {u}부터, 장 수는 &quot;목차 새로 만들기&quot;나 직접 추가·삭제로 맞춥니다.</p>
               <div className="flex gap-2">
                 <button className="btn btn-primary btn-sm" onClick={() => saveStruct(editStruct)}>저장</button>

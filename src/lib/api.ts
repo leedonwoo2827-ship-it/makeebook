@@ -4,6 +4,8 @@ import { exportSteps } from "./export";
 import { parseLayout } from "./typeset/layout";
 import { bookStructure, parseVolumes } from "./structure";
 import { workspaceDir } from "./workspace";
+import { readFigures } from "./image/figures";
+import { codexImageStatus } from "./image/codex";
 
 export function bad(message: string, status = 400) {
   return Response.json({ error: message }, { status });
@@ -29,6 +31,10 @@ export function bookPayload(id: string) {
     snapshots: listSnapshots(id),
     /** 이 PC의 워크스페이스 폴더 (호스팅이면 null) */
     workspace: process.env.APP_MODE === "hosted" ? null : workspaceDir(book),
+    /** AI 그림 지시문·캡션 (다시 그리기용) */
+    figures: readFigures(id),
+    /** 그림을 그릴 수 있는지 (Codex 로그인) */
+    imageEngine: codexImageStatus(),
   };
 }
 

@@ -4,18 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api } from "@/components/ui";
-import { PRESETS, type Preset } from "@/lib/structure";
+import { PRESETS } from "@/lib/structure";
 
 const TYPES = [
   { id: "practical", label: "실용서" },
   { id: "essay", label: "에세이" },
   { id: "exam", label: "수험서" },
   { id: "story", label: "소설·동화" },
-];
-
-const SIZES: { id: Preset; label: string; note: string }[] = [
-  { id: "short", label: "짧은 책", note: "약 30쪽 · 몇 분" },
-  { id: "single", label: "단행본", note: "약 300쪽 · 몇 시간" },
 ];
 
 const EXAMPLES = [
@@ -28,11 +23,11 @@ const EXAMPLES = [
 type Provider = { id: string; ok: boolean };
 
 /** 첫 화면: 한 줄만 쓰면 뿌리(설정집·목차)부터 본문까지 알아서 쓴다 */
-export function QuickStart({ canAi, providers }: { canAi: boolean; providers: Provider[] | null }) {
+export function QuickStart({ canAi, providers, imageOk }: { canAi: boolean; providers: Provider[] | null; imageOk: boolean }) {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [type, setType] = useState("practical");
-  const [size, setSize] = useState<Preset>("short");
+  const [pics, setPics] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -64,7 +59,7 @@ export function QuickStart({ canAi, providers }: { canAi: boolean; providers: Pr
           provider,
           model: provider === "claude" ? "sonnet" : "",
           author,
-          structure: { ...PRESETS[size].make(), unitName: type === "story" ? "화" : "장" },
+          structure: { ...PRESETS.short.make(), unitName: type === "story" ? "화" : "장", images: pics && imageOk ? 2 : 0 },
         },
       });
       router.push(`/books/${r.id}`);
@@ -104,14 +99,11 @@ export function QuickStart({ canAi, providers }: { canAi: boolean; providers: Pr
           <select className="select !h-8 !w-auto !rounded-full !py-0 text-[12.5px]" value={type} disabled={!canAi || busy} onChange={(e) => setType(e.target.value)} aria-label="책 종류">
             {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
-          <div className="flex rounded-full bg-bg p-0.5 text-[12.5px] font-bold">
-            {SIZES.map((s) => (
-              <button key={s.id} type="button" disabled={!canAi || busy} onClick={() => setSize(s.id)} title={s.note} className={`rounded-full px-3 py-1 ${size === s.id ? "bg-white text-navy shadow-sm" : "text-muted"}`}>
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <span className="hidden text-[11.5px] text-muted sm:inline">{SIZES.find((s) => s.id === size)?.note}</span>
+          <label className={`flex items-center gap-1.5 rounded-full bg-bg px-3 py-1.5 text-[12.5px] font-bold ${imageOk ? "text-ink" : "text-muted"}`} title={imageOk ? "장마다 그림 2장을 그려 넣습니다 (Codex 로그인)" : "Codex 로그인(codex login)이 있어야 그림을 그립니다"}>
+            <input type="checkbox" checked={pics && imageOk} disabled={!canAi || busy || !imageOk} onChange={(e) => setPics(e.target.checked)} />
+            그림 넣기
+          </label>
+          <span className="hidden text-[11.5px] text-muted sm:inline">약 30쪽 매뉴얼·소책자{pics && imageOk ? " · 장마다 그림 2장" : ""}</span>
           <button
             type="button"
             aria-label="책 만들기 시작"
@@ -140,8 +132,10 @@ export function QuickStart({ canAi, providers }: { canAi: boolean; providers: Pr
         </div>
       )}
       <p className="mt-5 text-[12.5px] text-muted">
-        이 PC의 Claude·Codex 구독으로 씁니다 · 목차를 먼저 손보려면{" "}
-        <Link href="/new" className="font-bold text-navy underline">자세히 설계하기</Link>
+        이 PC의 Claude·Codex 구독으로 씁니다 · 단행본·연재처럼 긴 책은{" "}
+        <Link href={`/new?${new URLSearchParams({ topic: topic.trim(), type }).toString()}`} className="font-bold text-navy underline">
+          직접 설계로 →
+        </Link>
       </p>
     </section>
   );

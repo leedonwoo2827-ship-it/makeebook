@@ -1,9 +1,9 @@
 "use client";
 
-import { LIMITS, PRESETS, describe, fmtPages, sizing, suggestSections, type Preset, type Structure } from "@/lib/structure";
+import { IMAGE_STYLES, LIMITS, PRESETS, describe, fmtPages, sizing, suggestSections, type Preset, type Structure } from "@/lib/structure";
 
 /** 책 구조 고르기: 프리셋 카드 + 숫자 조절 (하나를 바꾸면 나머지를 맞춘다) */
-export function StructurePicker({ value, onChange, compact = false }: { value: Structure; onChange: (s: Structure) => void; compact?: boolean }) {
+export function StructurePicker({ value, onChange, compact = false, imageOk }: { value: Structure; onChange: (s: Structure) => void; compact?: boolean; imageOk?: boolean }) {
   const s = value;
   const z = sizing(s);
   const set = (patch: Partial<Structure>, resuggest = true) => {
@@ -114,6 +114,8 @@ export function StructurePicker({ value, onChange, compact = false }: { value: S
         )}
       </div>
 
+      <ImageOptions value={s} onChange={onChange} imageOk={imageOk} />
+
       <p className="rounded-lg bg-bg px-3 py-2 text-[12.5px] leading-relaxed text-muted">
         <b className="text-ink">{describe(s)}</b>
         <br />
@@ -123,6 +125,42 @@ export function StructurePicker({ value, onChange, compact = false }: { value: S
         {s.preset === "serial" && " · 목차는 1권부터 만들고, 한 권을 다 쓰면 다음 권 목차를 만듭니다"}
         {z.perSection > 8000 && <span className="text-[var(--err)]"> · 절 하나가 너무 깁니다. 절 수를 늘리세요</span>}
       </p>
+    </div>
+  );
+}
+
+/** 그림: 장마다 몇 장, 어떤 화풍 (Codex 로그인으로 그린다) */
+export function ImageOptions({ value, onChange, imageOk }: { value: Structure; onChange: (s: Structure) => void; imageOk?: boolean }) {
+  const s = value;
+  const preset = IMAGE_STYLES.find((x) => x.prompt === s.imageStyle);
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-[13.5px] font-bold text-ink">그림</span>
+        <select className="select !h-9 !w-auto text-[13px]" value={s.images} disabled={imageOk === false} onChange={(e) => onChange({ ...s, images: Number(e.target.value) })}>
+          <option value={0}>넣지 않음</option>
+          {[1, 2, 3].map((n) => <option key={n} value={n}>{s.unitName}마다 {n}장</option>)}
+        </select>
+        {s.images > 0 && (
+          <select
+            className="select !h-9 !w-auto text-[13px]"
+            value={preset?.id ?? "custom"}
+            onChange={(e) => {
+              const p = IMAGE_STYLES.find((x) => x.id === e.target.value);
+              onChange({ ...s, imageStyle: p ? p.prompt : "" });
+            }}
+          >
+            {IMAGE_STYLES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            <option value="custom">직접 적기</option>
+          </select>
+        )}
+        <span className="text-[12px] text-muted">
+          {imageOk === false ? "Codex 로그인(codex login)이 있어야 그릴 수 있습니다" : s.images > 0 ? `${s.unitName}을 다 쓰면 AI가 자리를 골라 그려 넣습니다 · 장당 30초~1분` : "Codex 로그인으로 그립니다 · 그림 안에 글자는 넣지 않습니다"}
+        </span>
+      </div>
+      {s.images > 0 && !preset && (
+        <textarea className="textarea text-[12.5px]" rows={2} value={s.imageStyle} placeholder="화풍을 영어로 적으면 가장 정확합니다. 예: soft pastel children's book illustration" onChange={(e) => onChange({ ...s, imageStyle: e.target.value })} />
+      )}
     </div>
   );
 }

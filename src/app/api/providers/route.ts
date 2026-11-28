@@ -1,5 +1,6 @@
 import { HOSTED } from "@/lib/auth";
 import { getProvider, PROVIDER_MODELS } from "@/lib/llm";
+import { codexImageStatus } from "@/lib/image/codex";
 
 export const runtime = "nodejs";
 
@@ -15,5 +16,6 @@ export async function GET() {
       { id: "claude", label: "Claude (구독)", ...claude, models: PROVIDER_MODELS.claude },
       { id: "codex", label: "Codex (구독)", ...codex, models: PROVIDER_MODELS.codex },
     ],
+    image: codexImageStatus(),
   });
 }

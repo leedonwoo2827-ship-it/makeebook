@@ -10,6 +10,7 @@ import type { BookPayload } from "@/lib/api";
 import type { TabProps } from "./OutlineTab";
 import { ReimportBox } from "./ReimportBox";
 import { bookExternalPrompt } from "./extPrompt";
+import { BookFigureButton, FigurePanel } from "./FigurePanel";
 
 export function ManuscriptTab({ data, onData, toast }: TabProps) {
   const { book, chapters, structure, volumes, queue } = data;
@@ -84,6 +85,7 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
         <div className="card space-y-2 p-4">
           <ReimportBox bookId={book.id} unit={u} locked={locked} onData={onData} toast={toast} workspace={me?.ai ? data.workspace : null} />
           <a className="btn btn-ghost btn-sm w-full" href={`/api/books/${book.id}/manuscript`}>원고 내려받기 (zip)</a>
+          {me?.ai && <BookFigureButton data={data} onData={onData} toast={toast} disabled={working || locked} />}
           {me?.ai && data.workspace && (
             <div className="border-t border-line pt-2">
               <button className="btn btn-ghost btn-sm w-full" onClick={() => call(() => api(`/api/books/${book.id}/workspace`, { method: "POST", json: { action: "open" } }), "워크스페이스 폴더를 열었습니다")}>
@@ -268,6 +270,11 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
               </li>
             ))}
           </ol>
+        )}
+
+        {/* 그림 */}
+        {me?.ai && !editing && !choosing && book.source !== "import" && (
+          <FigurePanel data={data} sel={sel} onData={onData} toast={toast} disabled={working || locked || ch.status === "writing"} />
         )}
 
         {/* 이야기 상태 */}

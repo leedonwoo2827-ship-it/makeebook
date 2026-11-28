@@ -10,6 +10,7 @@ import {
   parseSections,
   replaceOutline,
   replacePendingEdits,
+  setChapterContent,
   startJob,
   updateBook,
   updateChapter,
@@ -54,6 +55,9 @@ import {
   type SerialOutlineOut,
 } from "./prompts";
 import { bookStructure, parseBranch, sizing, volumeOf, type BranchOption } from "./structure";
+import { FIGURE_PLAN_SCHEMA, figurePlanPrompt, type FigurePlanOut } from "./prompts";
+import { ImageError, codexImageStatus, generateImage, isImageLimit } from "./image/codex";
+import { dropFigure, figuresIn, headingsOf, insertFigure, readFigures, removeFigure, replaceFigure, saveFigure } from "./image/figures";
 
 /**
  * 프로세스 내부 작업 큐. 구독 사용량을 아끼고 순서를 보장하기 위해 한 번에 하나씩 실행한다.
@@ -470,12 +474,23 @@ export function queueWriteAll(bookId: string) {
     label: "본문 전체 쓰기",
     run: async () => {
       let failed = 0;
+      const st = bookStructure(getBook(bookId)!);
+      let imagesOn = st.images > 0 && codexImageStatus().ok;
       try {
         for (const c of getChapters(bookId)) {
           if (c.status === "done") continue;
           if (await needsChoice(bookId, c.idx)) return;
           const ok = await writeChapter(bookId, c.idx);
           if (!ok) failed++;
+          // 장을 다 쓰면 바로 그림을 넣는다 (그림이 실패해도 글쓰기는 계속)
+          if (ok && imagesOn) {
+            try {
+              await illustrateChapter(bookId, c.idx, st.images, true);
+            } catch (e) {
+              if (e instanceof ImageStop) imagesOn = false;
+              else throw e;
+            }
+          }
         }
       } catch (e) {
         if (e instanceof UsageLimitError) {
@@ -646,6 +661,138 @@ export function queueReview(bookId: string, stage: ReviewStage, idxs?: number[])
       }
     },
   });
+}
+
+// ── 그림 (Codex 로그인) ────────────────────────────────
+const NO_TEXT = "No text, letters, numbers, captions, signs or logos anywhere in the image.";
+const figPrompt = (style: string, prompt: string) => `${style}. ${prompt} ${NO_TEXT}`;
+
+/** 로그인 끊김·사용량 한도 — 남은 그림을 멈춘다 */
+class ImageStop extends Error {}
+
+/** 장 하나에 그림 count장을 넣는다. onlyIfNone이면 이미 AI 그림이 있는 장은 건너뛴다 */
+async function illustrateChapter(bookId: string, idx: number, count: number, onlyIfNone: boolean): Promise<number> {
+  const book = getBook(bookId);
+  const ch = getChapter(bookId, idx);
+  if (!book || !ch || !ch.contentMd.trim() || count <= 0) return 0;
+  if (onlyIfNone && figuresIn(ch.contentMd).length) return 0;
+  const s = bookStructure(book);
+  const provider = getProvider(book.provider);
+  emit(bookId, `${idx + 1}${s.unitName} 그림 자리 고르는 중`);
+  const planJob = startJob({ bookId, type: "figure-plan", chapterIdx: idx, provider: provider.id, model: book.model });
+  let plan: FigurePlanOut["figures"];
+  try {
+    const r = await provider.generateJson<FigurePlanOut>({
+      system: systemPrompt(book.type as BookType),
+      prompt: figurePlanPrompt(book, ch, count, headingsOf(ch.contentMd)),
+      schema: FIGURE_PLAN_SCHEMA,
+      model: book.model,
+    });
+    plan = (Array.isArray(r.json.figures) ? r.json.figures : []).filter((f) => f && typeof f.prompt === "string" && f.prompt.trim()).slice(0, count);
+    finishJob(planJob, { status: "done", model: r.model, durationMs: r.durationMs, ...r.usage });
+  } catch (e) {
+    const msg = errText(e);
+    finishJob(planJob, { status: "error", error: msg });
+    if (isUsageLimit(msg)) throw new UsageLimitError(msg);
+    return 0;
+  }
+  let n = 0;
+  for (const [k, f] of plan.entries()) {
+    emit(bookId, `${idx + 1}${s.unitName} 그림 ${k + 1}/${plan.length} 그리는 중`);
+    const jid = startJob({ bookId, type: "image", chapterIdx: idx, provider: "codex-image", model: "" });
+    const t = Date.now();
+    try {
+      const buf = await generateImage(figPrompt(s.imageStyle, f.prompt), { format: "jpeg" });
+      const caption = String(f.caption ?? "").slice(0, 60);
+      const name = saveFigure(bookId, buf, { chapterId: ch.id, caption, prompt: f.prompt, style: s.imageStyle, createdAt: Date.now() });
+      const cur = getChapter(bookId, idx)!;
+      setChapterContent(bookId, idx, insertFigure(cur.contentMd, String(f.after ?? ""), name, caption));
+      finishJob(jid, { status: "done", durationMs: Date.now() - t });
+      n++;
+    } catch (e) {
+      const msg = errText(e);
+      finishJob(jid, { status: "error", error: msg, durationMs: Date.now() - t });
+      if ((e instanceof ImageError && e.auth) || isImageLimit(msg)) throw new ImageStop(msg);
+    }
+  }
+  return n;
+}
+
+/** 이미 쓴 장들에 그림 넣기. force면 그림이 있는 장에도 더 넣는다 */
+export function queueIllustrate(bookId: string, opts: { idxs?: number[]; count?: number; force?: boolean } = {}) {
+  enqueue({
+    bookId,
+    label: "그림 넣기",
+    run: async () => {
+      const book = getBook(bookId);
+      if (!book) return;
+      const count = Math.max(1, Math.min(3, opts.count ?? (bookStructure(book).images || 2)));
+      for (const c of getChapters(bookId)) {
+        if (opts.idxs && !opts.idxs.includes(c.idx)) continue;
+        if (!c.contentMd.trim() || c.role === "answers") continue;
+        try {
+          await illustrateChapter(bookId, c.idx, count, !opts.force);
+        } catch (e) {
+          if (e instanceof ImageStop || e instanceof UsageLimitError) {
+            emit(bookId, `그림 넣기를 멈췄습니다: ${(e as Error).message}`);
+            return;
+          }
+          throw e;
+        }
+      }
+    },
+  });
+}
+
+function chapterWith(bookId: string, name: string) {
+  return getChapters(bookId).find((c) => c.contentMd.includes(`assets/${name})`));
+}
+
+/** 그림 한 장 다시 그리기 (지시문·캡션을 바꿀 수 있다) */
+export function queueRedrawFigure(bookId: string, name: string, prompt?: string, caption?: string) {
+  enqueue({
+    bookId,
+    label: "그림 다시 그리기",
+    run: async () => {
+      const book = getBook(bookId);
+      const ch = chapterWith(bookId, name);
+      if (!book || !ch) return;
+      const meta = readFigures(bookId)[name];
+      const s = bookStructure(book);
+      const p = prompt?.trim() || meta?.prompt || caption || ch.title;
+      const cap = caption ?? meta?.caption ?? "";
+      emit(bookId, `${ch.idx + 1}${s.unitName} 그림 다시 그리는 중`);
+      const jid = startJob({ bookId, type: "image", chapterIdx: ch.idx, provider: "codex-image", model: "" });
+      const t = Date.now();
+      try {
+        const buf = await generateImage(figPrompt(s.imageStyle, p), { format: "jpeg" });
+        const next = saveFigure(bookId, buf, { chapterId: ch.id, caption: cap, prompt: p, style: s.imageStyle, createdAt: Date.now() });
+        const cur = getChapter(bookId, ch.idx)!;
+        setChapterContent(bookId, ch.idx, replaceFigure(cur.contentMd, name, next, cap));
+        dropFigure(bookId, name);
+        finishJob(jid, { status: "done", durationMs: Date.now() - t });
+      } catch (e) {
+        finishJob(jid, { status: "error", error: errText(e), durationMs: Date.now() - t });
+      }
+    },
+  });
+}
+
+/** 그림 빼기 (바로) */
+export function removeFigureNow(bookId: string, name: string): boolean {
+  const ch = chapterWith(bookId, name);
+  if (!ch) return false;
+  setChapterContent(bookId, ch.idx, removeFigure(ch.contentMd, name));
+  dropFigure(bookId, name);
+  return true;
+}
+
+/** 캡션만 바꾸기 (바로) */
+export function setFigureCaption(bookId: string, name: string, caption: string): boolean {
+  const ch = chapterWith(bookId, name);
+  if (!ch) return false;
+  setChapterContent(bookId, ch.idx, replaceFigure(ch.contentMd, name, name, caption));
+  return true;
 }
 
 export function queueMetadata(bookId: string) {

@@ -20,7 +20,19 @@ export interface Structure {
   charsPerPage: number;
   /** 연재: 화를 하나 쓸 때마다 다음 전개를 작가가 고른다 */
   branching: boolean;
+  /** 장(화)마다 넣을 그림 수 (0 = 그림 없음). Codex 로그인으로 그린다 */
+  images: number;
+  /** 그림 화풍 (모든 그림에 붙는다) */
+  imageStyle: string;
 }
+
+export const IMAGE_STYLES = [
+  { id: "flat", label: "플랫 일러스트", prompt: "Clean flat vector illustration, navy and warm gold palette, soft off-white background, friendly modern office style" },
+  { id: "diagram", label: "도식·인포그래픽", prompt: "Minimal infographic-style diagram illustration using simple shapes, icons and arrows, navy and warm gold palette, white background" },
+  { id: "watercolor", label: "수채화", prompt: "Soft watercolor illustration, gentle warm colors, paper texture, calm storybook mood" },
+  { id: "line", label: "펜 선화", prompt: "Simple black ink line drawing with light gray wash, clean editorial book illustration" },
+  { id: "photo", label: "사진 느낌", prompt: "Natural realistic photograph style, soft daylight, shallow depth of field, neutral tones" },
+] as const;
 
 export const CHARS_PER_PAGE = 1000;
 /** AI 한 번에 쓰기 알맞은 분량 (자) */
@@ -31,25 +43,25 @@ export const PRESETS: Record<Preset, { label: string; hint: string; example: str
     label: "짧은 책",
     hint: "전자책 한 권, 장을 한 번에 쓰기",
     example: "8장 · 장당 4쪽 · 약 30쪽",
-    make: () => ({ preset: "short", targetPages: 32, volumes: 1, units: 8, unitName: "장", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: false }),
+    make: () => ({ preset: "short", targetPages: 32, volumes: 1, units: 8, unitName: "장", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: false, images: 0, imageStyle: IMAGE_STYLES[0].prompt }),
   },
   single: {
     label: "단행본",
     hint: "한 권, 장마다 절 단위로 쓰기",
     example: "300쪽 · 17장 · 장당 약 18쪽",
-    make: () => withSections({ preset: "single", targetPages: 300, volumes: 1, units: 17, unitName: "장", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: false }),
+    make: () => withSections({ preset: "single", targetPages: 300, volumes: 1, units: 17, unitName: "장", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: false, images: 0, imageStyle: IMAGE_STYLES[0].prompt }),
   },
   serial: {
     label: "연재 · 여러 권",
     hint: "화 단위로 이어 쓰고, 화마다 다음 전개를 고르기",
     example: "1,000쪽 · 5권 · 50화 · 화당 20쪽",
-    make: () => withSections({ preset: "serial", targetPages: 1000, volumes: 5, units: 50, unitName: "화", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: true }),
+    make: () => withSections({ preset: "serial", targetPages: 1000, volumes: 5, units: 50, unitName: "화", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: true, images: 0, imageStyle: IMAGE_STYLES[2].prompt }),
   },
   custom: {
     label: "직접 정하기",
     hint: "쪽수·권·장·절을 모두 직접",
     example: "숫자를 자유롭게",
-    make: () => withSections({ preset: "custom", targetPages: 200, volumes: 1, units: 10, unitName: "장", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: false }),
+    make: () => withSections({ preset: "custom", targetPages: 200, volumes: 1, units: 10, unitName: "장", sectionsPerUnit: 0, charsPerPage: CHARS_PER_PAGE, branching: false, images: 0, imageStyle: IMAGE_STYLES[0].prompt }),
   },
 };
 
@@ -83,6 +95,8 @@ export function sanitizeStructure(v: unknown): Structure {
     sectionsPerUnit: clamp(o.sectionsPerUnit ?? base.sectionsPerUnit, 0, LIMITS.sections),
     charsPerPage: clamp(o.charsPerPage ?? CHARS_PER_PAGE, 500, 2000),
     branching: preset === "short" ? false : !!o.branching,
+    images: clamp(o.images ?? 0, 0, 3),
+    imageStyle: typeof o.imageStyle === "string" && o.imageStyle.trim() ? o.imageStyle.trim().slice(0, 400) : base.imageStyle,
   };
   if (preset === "short") s.sectionsPerUnit = 0;
   return s;
@@ -111,6 +125,8 @@ export function bookStructure(b: LegacyBook): Structure {
     sectionsPerUnit: b.sectionCount,
     charsPerPage: CHARS_PER_PAGE,
     branching: false,
+    images: 0,
+    imageStyle: IMAGE_STYLES[0].prompt,
   };
 }
 

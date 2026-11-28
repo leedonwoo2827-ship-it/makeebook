@@ -708,3 +708,52 @@ ${toc}
 - 실제 내용에 없는 것을 약속하지 않는다.
 - 판매 페이지에 그대로 붙여 넣을 수 있게 쓴다.`;
 }
+
+// ── 그림 계획 (장마다 그림 자리·설명) ────────────────────
+export const FIGURE_PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    figures: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          after: { type: "string", description: "그림을 넣을 소제목(목록에 있는 것을 글자 그대로). 장 첫머리면 빈 문자열" },
+          caption: { type: "string", description: "그림 아래에 붙을 한국어 캡션 (25자 이내)" },
+          prompt: {
+            type: "string",
+            description: "그림 생성용 영어 장면 묘사 2~3문장. 무엇이 어디에 있는지 구체적으로. 글자·숫자·로고는 넣지 않는다",
+          },
+        },
+        required: ["after", "caption", "prompt"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["figures"],
+  additionalProperties: false,
+};
+
+export interface FigurePlanOut {
+  figures: { after: string; caption: string; prompt: string }[];
+}
+
+export function figurePlanPrompt(b: Book, target: Chapter, count: number, headings: string[]) {
+  const body = target.contentMd.length > 9000 ? target.contentMd.slice(0, 9000) + "\n…" : target.contentMd;
+  return `「${b.title}」 ${label(b, target.idx)} "${target.title}"에 넣을 그림 ${count}장을 계획하라.
+
+${bibleBlock(b)}
+# 소제목 목록 (after에는 이 중 하나를 글자 그대로, 장 첫머리는 빈 문자열)
+${headings.length ? headings.map((h) => `- ${h}`).join(NL) : "(소제목 없음 — after는 빈 문자열)"}
+
+# 본문
+<<<본문 시작>>>
+${body}
+<<<본문 끝>>>
+
+# 요구사항
+- 독자가 내용을 이해하거나 기억하는 데 도움이 되는 장면·상황·개념을 고른다. 같은 소제목에 두 장을 넣지 않는다.
+- 그림 안에는 글자·숫자·로고·말풍선 글을 넣지 않는다 (한글이 깨진다). 설명이 필요한 내용은 캡션으로 쓴다.
+- 등장인물이 있으면 설정집의 인물 묘사와 맞춘다. 화풍은 따로 정해져 있으니 prompt에 화풍을 쓰지 않는다.
+- 정확히 ${count}장.`;
+}

@@ -19,6 +19,7 @@ const TYPE_LABEL: Record<string, string> = { practical: "실용·자기계발", 
 export default function Home() {
   const [books, setBooks] = useState<Row[] | null>(null);
   const [providers, setProviders] = useState<Provider[] | null>(null);
+  const [imageOk, setImageOk] = useState(false);
   const me = useMe();
   const hosted = me?.mode === "hosted";
   const guest = hosted && !me?.user;
@@ -30,7 +31,12 @@ export default function Home() {
         .then((d: { books: Row[] }) => setBooks(d.books))
         .catch(() => setBooks([]));
     load();
-    api<{ providers: Provider[] }>("/api/providers").then((d) => setProviders(d.providers)).catch(() => setProviders([]));
+    api<{ providers: Provider[]; image?: { ok: boolean } }>("/api/providers")
+      .then((d) => {
+        setProviders(d.providers);
+        setImageOk(!!d.image?.ok);
+      })
+      .catch(() => setProviders([]));
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, []);
@@ -39,7 +45,7 @@ export default function Home() {
 
   return (
     <div className="space-y-8">
-      {!hosted && <QuickStart canAi={!!me?.ai} providers={providers} />}
+      {!hosted && <QuickStart canAi={!!me?.ai} providers={providers} imageOk={imageOk} />}
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col p-6">
@@ -71,7 +77,7 @@ export default function Home() {
             )}
             {providers && !hosted && (
               <span className="text-[12px] text-muted">
-                {providers.map((p) => `${p.label.replace(" (구독)", "")} ${p.ok ? "●" : "○"}`).join(" · ")}
+                {providers.map((p) => `${p.label.replace(" (구독)", "")} ${p.ok ? "●" : "○"}`).join(" · ")} · 그림 {imageOk ? "●" : "○"}
                 {totalCost > 0 && ` · 지금까지 API 환산 약 ${Math.round(totalCost * KRW_PER_USD).toLocaleString()}원`}
               </span>
             )}
