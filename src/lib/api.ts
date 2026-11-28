@@ -3,6 +3,7 @@ import { queueInfo } from "./pipeline";
 import { exportSteps } from "./export";
 import { parseLayout } from "./typeset/layout";
 import { bookStructure, parseVolumes } from "./structure";
+import { workspaceDir } from "./workspace";
 
 export function bad(message: string, status = 400) {
   return Response.json({ error: message }, { status });
@@ -26,6 +27,8 @@ export function bookPayload(id: string) {
     volumes: parseVolumes(book.volumesJson),
     edits: listEdits(id),
     snapshots: listSnapshots(id),
+    /** 이 PC의 워크스페이스 폴더 (호스팅이면 null) */
+    workspace: process.env.APP_MODE === "hosted" ? null : workspaceDir(book),
   };
 }
 

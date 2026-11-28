@@ -230,7 +230,7 @@ export function ReviewTab({ stage, data, onData, toast, goTab }: TabProps & { st
             <h3 className="text-[15px] font-bold">밖에서 고치기</h3>
             <a className="btn btn-outline btn-sm w-full" href={`/api/books/${book.id}/manuscript`}>원고 내려받기 (zip)</a>
             <p className="text-[12px] text-muted">{u}별 md 파일 + 그림 + 점검목록.md가 들어 있습니다. 그림을 바꾸거나 깨지는 글자를 고친 뒤 다시 넣으세요.</p>
-            <ReimportBox bookId={book.id} unit={u} locked={locked} onData={onData} toast={toast} hint="고친 md 파일들(또는 zip)을 넣으면 바뀌는 장을 먼저 보여 줍니다." />
+            <ReimportBox bookId={book.id} unit={u} locked={locked} onData={onData} toast={toast} workspace={me?.ai ? data.workspace : null} hint="고친 md 파일들(또는 zip)을 넣으면 바뀌는 장을 먼저 보여 줍니다." />
           </div>
         )}
 

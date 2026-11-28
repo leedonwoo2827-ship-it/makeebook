@@ -7,8 +7,8 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const AI_ROUTES: [string, RegExp][] = [
   ["POST", /^\/api\/books\/?$/],
-  ["POST", /^\/api\/books\/[^/]+\/(generate|outline|metadata)\/?$/],
-  ["POST", /^\/api\/books\/[^/]+\/chapters\/[^/]+\/?$/],
+  ["POST", /^\/api\/books\/[^/]+\/(generate|outline|metadata|bible|volumes|review|workspace)\/?$/],
+  ["POST", /^\/api\/books\/[^/]+\/chapters\/[^/]+(\/branch)?\/?$/],
   ["DELETE", /^\/api\/books\/[^/]+\/?$/],
 ];
 

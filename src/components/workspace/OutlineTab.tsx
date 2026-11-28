@@ -8,6 +8,7 @@ import { describe, parseBranch, type Structure, type VolumePlan } from "@/lib/st
 import type { BookPayload } from "@/lib/api";
 import { StructurePicker } from "./StructurePicker";
 import { bookExternalPrompt } from "./extPrompt";
+import { PlanExchange } from "./PlanExchange";
 
 export interface TabProps {
   data: BookPayload;
@@ -259,7 +260,7 @@ export function OutlineTab({ data, working, onData, toast, onStart }: TabProps &
       </div>
 
       <aside className="space-y-3">
-        <div className="card space-y-3 p-5 lg:sticky lg:top-4">
+        <div className="card space-y-3 p-5">
           <h3 className="text-[15px] font-bold">뿌리 확인</h3>
           <p className="text-[13px] text-muted">
             제목·순서·{u}별 계획·절을 고친 뒤 저장하세요. 순서를 바꾸거나 제목을 고쳐도 이미 쓴 본문과 절 계획은 따라갑니다.
@@ -281,6 +282,7 @@ export function OutlineTab({ data, working, onData, toast, onStart }: TabProps &
             </button>
           )}
         </div>
+        <PlanExchange data={data} onData={onData} toast={toast} disabled={working || locked || dirty || bibleDirty || volsDirty} />
         <div className="card space-y-2 p-5">
           <h3 className="text-[15px] font-bold">외부 AI로 쓰기</h3>
           <p className="text-[12.5px] text-muted">

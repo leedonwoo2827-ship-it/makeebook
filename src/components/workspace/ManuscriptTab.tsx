@@ -82,8 +82,17 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
     <div className="grid gap-6 lg:grid-cols-[270px_1fr]">
       <div className="h-fit space-y-3">
         <div className="card space-y-2 p-4">
-          <ReimportBox bookId={book.id} unit={u} locked={locked} onData={onData} toast={toast} />
+          <ReimportBox bookId={book.id} unit={u} locked={locked} onData={onData} toast={toast} workspace={me?.ai ? data.workspace : null} />
           <a className="btn btn-ghost btn-sm w-full" href={`/api/books/${book.id}/manuscript`}>원고 내려받기 (zip)</a>
+          {me?.ai && data.workspace && (
+            <div className="border-t border-line pt-2">
+              <button className="btn btn-ghost btn-sm w-full" onClick={() => call(() => api(`/api/books/${book.id}/workspace`, { method: "POST", json: { action: "open" } }), "워크스페이스 폴더를 열었습니다")}>
+                워크스페이스 폴더 열기
+              </button>
+              <p className="break-all text-[11px] leading-snug text-muted" title={data.workspace}>{data.workspace.replace(/^.*[\\/](workspace[\\/])/, "$1")}</p>
+              <p className="mt-1 text-[11px] leading-snug text-muted">{u}별 md · 설정집 · 목차 · 그림 · book.html(뷰어) · 내보내기 파일이 자동으로 모입니다.</p>
+            </div>
+          )}
         </div>
         <ol className="card max-h-[75vh] divide-y divide-line overflow-auto">
           {chapters.map((c, i) => {
@@ -203,7 +212,21 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
             </div>
             {custom ? (
               <div className="space-y-2 rounded-xl border border-line bg-white p-4">
-                <input className="input font-bold" value={custom.title} placeholder={`${u} 제목`} onChange={(e) => setCustom({ ...custom, title: e.target.value })} />
+                <input
+                  className="input font-bold"
+                  value={custom.title}
+                  placeholder={`${u} 제목 (외부 AI가 준 "제목: … 계획: …"을 통째로 붙여 넣어도 됩니다)`}
+                  onChange={(e) => setCustom({ ...custom, title: e.target.value })}
+                  onPaste={(e) => {
+                    const t = e.clipboardData.getData("text");
+                    const ti = /제목\s*[:：]\s*(.+)/.exec(t);
+                    const pl = /계획\s*[:：]\s*([\s\S]+?)(?:\n\s*\n|\n\s*제목\s*[:：]|$)/.exec(t);
+                    if (ti && pl) {
+                      e.preventDefault();
+                      setCustom({ title: ti[1].trim(), plan: pl[1].trim() });
+                    }
+                  }}
+                />
                 <textarea className="textarea text-[13px]" rows={3} value={custom.plan} placeholder="이 화에서 일어날 일" onChange={(e) => setCustom({ ...custom, plan: e.target.value })} />
                 <div className="flex gap-2">
                   <button className="btn btn-primary btn-sm" disabled={working || !custom.title.trim()} onClick={() => choose({ custom })}>이대로 쓰기</button>
@@ -211,7 +234,19 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
                 </div>
               </div>
             ) : (
-              <button className="btn btn-outline btn-sm" onClick={() => setCustom({ title: "", plan: "" })}>직접 적기</button>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-outline btn-sm" onClick={() => setCustom({ title: "", plan: "" })}>직접 적기</button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  title="외부 AI에게 전개 후보를 받아 '직접 적기'로 넣습니다"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(branchPromptText(data, sel, br.options));
+                    toast("전개 추천 프롬프트를 복사했습니다. 받은 안을 '직접 적기'로 넣으세요");
+                  }}
+                >
+                  추천 프롬프트 복사 (외부 AI)
+                </button>
+              </div>
             )}
             <label className="flex items-center gap-2 text-[12.5px] text-ink">
               <input type="checkbox" checked={autoGo} onChange={(e) => setAutoGo(e.target.checked)} />
@@ -276,6 +311,41 @@ export function ManuscriptTab({ data, onData, toast }: TabProps) {
       </article>
     </div>
   );
+}
+
+/** 외부 AI에게 다음 화 전개 후보를 받는 프롬프트 */
+function branchPromptText(data: BookPayload, sel: number, options: { title: string; plan: string }[]) {
+  const { book, chapters, structure, volumes } = data;
+  const u = structure.unitName;
+  const ch = chapters[sel];
+  const recent = chapters
+    .filter((c) => c.idx < sel && (c.recap || c.summary))
+    .slice(-5)
+    .map((c) => `[${c.idx + 1}${u}] ${c.title}: ${c.recap || c.summary}`)
+    .join("\n");
+  const state = chapters.filter((c) => c.idx < sel && c.storyState).at(-1);
+  const later = chapters
+    .filter((c) => c.idx > sel)
+    .slice(0, 4)
+    .map((c) => `${c.idx + 1}${u}. ${c.title} — ${c.summary}`)
+    .join("\n");
+  const vol = volumes[ch.volume - 1];
+  return `연재물 「${book.title}」의 ${sel + 1}${u} 전개 후보 3개를 제안해 주세요. 작가가 하나를 골라 이어 씁니다.
+
+[설정집]
+${book.bibleMd.trim() || "(없음)"}
+${vol ? `\n[${ch.volume}권 「${vol.title}」 줄기]\n${vol.arc}\n` : ""}
+[최근 ${u}]
+${recent || "(없음)"}
+${state ? `\n[직전까지의 이야기 상태]\n${state.storyState}\n` : ""}
+[원래 계획한 ${sel + 1}${u}]
+${ch.title} — ${ch.summary}
+${later ? `\n[그 뒤 계획]\n${later}\n` : ""}${options.length ? `\n[앱이 낸 후보 (참고, 겹치지 않게)]\n${options.map((o, k) => `${k + 1}안. ${o.title} — ${o.plan}`).join("\n")}\n` : ""}
+[요구사항]
+- 설정집과 권 줄기를 깨지 않는다. 직전 이야기 상태에서 자연스럽게 이어진다.
+- 각 안은 아래 형식으로 쓴다:
+제목: (${u} 제목)
+계획: (이 ${u}에서 일어나는 일 2~3문장과 그 결과)`;
 }
 
 function RedoForm({ label, text, onText, onCancel, onGo, note }: { label: string; text: string; onText: (t: string) => void; onCancel: () => void; onGo: () => void; note?: string }) {

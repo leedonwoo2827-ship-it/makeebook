@@ -6,6 +6,11 @@ import { syncSectionsFromMd, parseSections as parseSectionsView, assembleSection
 
 const { books, chapters, jobs, edits, snapshots } = schema;
 
+/** 워크스페이스 폴더를 잠시 뒤 다시 쓴다 (workspace.ts가 books.ts를 불러오므로 늦게 불러온다) */
+function touch(bookId: string) {
+  void import("./workspace").then((m) => m.scheduleWorkspace(bookId)).catch(() => undefined);
+}
+
 export function now() {
   return Date.now();
 }
@@ -50,6 +55,7 @@ export function createBook(input: NewBookInput): Book {
 
 export function updateBook(id: string, patch: Partial<Omit<Book, "id" | "createdAt">>) {
   db.update(books).set({ ...patch, updatedAt: now() }).where(eq(books.id, id)).run();
+  touch(id);
 }
 
 export function deleteBook(id: string) {
@@ -172,6 +178,7 @@ export function updateChapter(bookId: string, idx: number, patch: Partial<Omit<C
     .set({ ...patch, updatedAt: now() })
     .where(and(eq(chapters.bookId, bookId), eq(chapters.idx, idx)))
     .run();
+  touch(bookId);
 }
 
 export function startJob(j: Pick<Job, "bookId" | "type" | "chapterIdx" | "provider" | "model">): string {
@@ -276,5 +283,6 @@ export function restoreSnapshot(bookId: string, snapId: string): number {
       .run();
     n += res.changes;
   }
+  touch(bookId);
   return n;
 }

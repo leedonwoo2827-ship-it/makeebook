@@ -6,6 +6,10 @@ import { CoverFrame, KRW_PER_USD, StatusPill, api } from "@/components/ui";
 import { useMe } from "@/components/me";
 import type { Book } from "@/lib/db/schema";
 import type { BookStats } from "@/lib/books";
+import { QuickStart } from "@/components/QuickStart";
+import { bookStructure } from "@/lib/structure";
+
+const unitOf = (b: Book) => bookStructure(b).unitName;
 
 type Row = Book & { done: number; total: number; stats: BookStats };
 type Provider = { id: string; label: string; ok: boolean; detail: string };
@@ -31,72 +35,47 @@ export default function Home() {
     return () => clearInterval(t);
   }, []);
 
-  const totalChars = books?.reduce((s, b) => s + b.stats.chars, 0) ?? 0;
   const totalCost = books?.reduce((s, b) => s + b.stats.costUsd, 0) ?? 0;
-  const finished = books?.filter((b) => b.status === "written").length ?? 0;
 
   return (
     <div className="space-y-8">
-      <section className="grid gap-6 rounded-2xl bg-gradient-to-br from-white to-[#eef3f9] p-8 ring-1 ring-line md:grid-cols-[1.4fr_1fr]">
-        <div>
-          <span className="pill pill-gold">makeebook · 원고를 출판 수준 전자책으로</span>
-          <h1 className="mt-4 text-[34px] font-extrabold leading-tight">
-            원고만 넣으면
-            <br />
-            <span className="text-navy">조판·표지·스토어 등록 파일까지</span>
-          </h1>
-          <p className="mt-3 max-w-xl text-[15px] text-text">
-            Claude·ChatGPT·한글·워드로 쓴 원고(MD·HWPX·DOCX·HTML·PDF)를 넣으면 출판사 수준으로 자동 조판해, 교보문고 퍼플·애플북스·구글
-            플레이북에 올릴 EPUB·전자책 PDF·인쇄용 PDF·표지·등록 정보를 한 번에 만듭니다. 300~400쪽 수험서·단행본도 1분 안팎입니다.
+      {!hosted && <QuickStart canAi={!!me?.ai} providers={providers} />}
+
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="card flex flex-col p-6">
+          <span className="pill pill-gold w-fit">원고가 있으면</span>
+          <h2 className="mt-3 text-[20px] font-extrabold">원고 가져오기</h2>
+          <p className="mt-1.5 flex-1 text-[13.5px] leading-relaxed text-text">
+            Claude·ChatGPT·한글·워드로 쓴 원고(MD·HWPX·DOCX·HTML·PDF)를 넣으면 조판해 EPUB·전자책 PDF·인쇄용 PDF·표지·등록 정보를 한 번에 만듭니다. 문제·정답도 자동으로 찾습니다.
           </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {["HWPX·DOCX·PDF 가져오기", "문제·정답 자동 인식", "테마 4종 · 판형 5종", "쪽번호 목차·머리말", "인쇄용 재단선", "EPUB 3 + EPUBCheck", "3D 목업"].map((t) => (
-              <span key={t} className="pill pill-gray">{t}</span>
-            ))}
-          </div>
-          <div className="mt-6 flex gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {guest ? (
-              <Link href="/login?signup=1" className="btn btn-primary btn-lg">무료로 시작하기</Link>
+              <Link href="/login?signup=1" className="btn btn-primary">무료로 시작하기</Link>
             ) : (
-              <Link href="/import" className="btn btn-primary btn-lg">원고 가져오기</Link>
+              <Link href="/import" className="btn btn-primary">원고 가져오기 →</Link>
             )}
-            {me?.ai && <Link href="/new" className="btn btn-outline btn-lg">AI로 새 책 쓰기</Link>}
-            <Link href="/guide" className="btn btn-ghost btn-lg">출간 가이드</Link>
+            <Link href="/guide" className="btn btn-ghost">출간 가이드</Link>
           </div>
         </div>
-        <div className="card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[15px] font-bold">{hosted ? "AI 보조 (소개글)" : "AI 연결 상태"}</h2>
-            <span className="text-[12px] text-muted">{hosted ? "서버 API" : "이 PC에 로그인된 구독"}</span>
+        <div className="card flex flex-col p-6">
+          <span className="pill pill-gray w-fit">자세히 설계해서</span>
+          <h2 className="mt-3 text-[20px] font-extrabold">AI로 새 책 (직접 설계)</h2>
+          <p className="mt-1.5 flex-1 text-[13.5px] leading-relaxed text-text">
+            책 구조(단행본 300쪽·17장, 연재 1,000쪽·5권·50화 등)와 독자·문체를 정하고, 설정집·목차(뿌리)를 확인·수정한 뒤 장·절 단위로 씁니다. 다듬기·교정·교열까지 이어집니다.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {me?.ai ? (
+              <Link href="/new" className="btn btn-outline">AI로 새 책 쓰기 →</Link>
+            ) : (
+              <span className="text-[12.5px] text-muted">AI 집필은 makeebook을 켠 PC에서만 됩니다.</span>
+            )}
+            {providers && !hosted && (
+              <span className="text-[12px] text-muted">
+                {providers.map((p) => `${p.label.replace(" (구독)", "")} ${p.ok ? "●" : "○"}`).join(" · ")}
+                {totalCost > 0 && ` · 지금까지 API 환산 약 ${Math.round(totalCost * KRW_PER_USD).toLocaleString()}원`}
+              </span>
+            )}
           </div>
-          <ul className="space-y-2.5">
-            {(providers ?? [{ id: "claude", label: "Claude (구독)" }, { id: "codex", label: "Codex (구독)" }]).map((p) => {
-              const pp = p as Provider;
-              return (
-                <li key={p.id} className="flex items-center justify-between rounded-lg bg-bg px-3 py-2.5">
-                  <div>
-                    <div className="text-[14px] font-bold text-ink">{p.label}</div>
-                    <div className="max-w-[230px] truncate text-[12px] text-muted">{providers ? pp.detail : "확인 중…"}</div>
-                  </div>
-                  {providers ? (
-                    <span className={`pill ${pp.ok ? "pill-ok" : "pill-err"}`}>{pp.ok ? "● 연결됨" : "연결 안 됨"}</span>
-                  ) : (
-                    <span className="spinner text-muted" />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
-            <Stat n={books?.length ?? 0} u="권" label="만든 책" />
-            <Stat n={finished} u="권" label="원고 완성" />
-            <Stat n={Math.round(totalChars / 1000)} u="천 자" label="생성 분량" />
-          </div>
-          {totalCost > 0 && (
-            <p className="mt-3 rounded-lg bg-gold-soft/60 px-3 py-2 text-[12.5px] text-gold-ink">
-              API로 같은 작업을 했다면 약 <b>{Math.round(totalCost * KRW_PER_USD).toLocaleString()}원</b> (구독이라 추가 비용 없음)
-            </p>
-          )}
         </div>
       </section>
 
@@ -132,7 +111,7 @@ export default function Home() {
                       <div className="h-full rounded-full bg-gradient-to-r from-navy to-gold" style={{ width: `${b.total ? (b.done / b.total) * 100 : 0}%` }} />
                     </div>
                     <p className="mt-1.5 text-[12px] text-muted">
-                      {b.done}/{b.total || b.chapterCount}장 · {b.stats.chars.toLocaleString()}자 · {b.source === "import" ? "가져온 원고" : b.provider === "codex" ? "Codex" : "Claude"}
+                      {b.done}/{b.total || b.chapterCount}{unitOf(b)} · {b.stats.chars.toLocaleString()}자 · {b.source === "import" ? "가져온 원고" : b.provider === "codex" ? "Codex" : "Claude"}
                     </p>
                   </div>
                 </Link>
@@ -141,18 +120,6 @@ export default function Home() {
           </ul>
         )}
       </section>
-    </div>
-  );
-}
-
-function Stat({ n, u, label }: { n: number; u: string; label: string }) {
-  return (
-    <div>
-      <div className="text-[22px] font-extrabold text-ink">
-        {n.toLocaleString()}
-        <span className="ml-0.5 text-[12px] font-bold">{u}</span>
-      </div>
-      <div className="text-[11.5px] text-muted">{label}</div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { getBook, getChapters, updateBook } from "../books";
 import { COVER_TEMPLATES, COVER_W, COVER_H } from "../covers";
 import type { Book } from "../db/schema";
 import { bookDir, bookOutDir } from "../paths";
+import { copyExports } from "../workspace";
 import { BOOK_TYPES, type BookType, type MetadataOut } from "../prompts";
 import { parseLayout, spineWidth, TRIMS } from "../typeset/layout";
 import { bookFileBase, buildPagedDoc, renderPagedPdf } from "../typeset/paged";
@@ -263,6 +264,11 @@ async function doExport(bookId: string): Promise<ExportResult> {
     ],
   };
   updateBook(bookId, { lastExportJson: JSON.stringify(result) });
+  try {
+    copyExports(bookId, out, result.files.map((f) => f.name));
+  } catch (e) {
+    console.error("[workspace] 내보낸 파일 복사 실패", e);
+  }
   return result;
 }
 

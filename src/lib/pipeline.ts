@@ -129,7 +129,8 @@ export function isUsageLimit(text: string) {
 class UsageLimitError extends Error {}
 
 // ── 목차 생성 ──────────────────────────────────────────
-export function queueOutline(bookId: string) {
+/** thenWrite: 목차가 나오면 곧바로 본문까지 쓴다 (첫 화면 "한 줄로 시작") */
+export function queueOutline(bookId: string, opts: { thenWrite?: boolean } = {}) {
   updateBook(bookId, { status: "outlining", error: null });
   enqueue({
     bookId,
@@ -168,7 +169,9 @@ export function queueOutline(bookId: string) {
       } catch (e) {
         updateBook(bookId, { status: "error", error: errText(e) });
         finishJob(jobId, { status: "error", error: errText(e) });
+        return;
       }
+      if (opts.thenWrite) queueWriteAll(bookId);
     },
   });
 }

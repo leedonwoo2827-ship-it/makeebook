@@ -6,6 +6,7 @@ import { bad } from "@/lib/api";
 import { getBook, getChapters, listEdits } from "@/lib/books";
 import { bookDir } from "@/lib/paths";
 import { bookStructure } from "@/lib/structure";
+import { chapterFiles, usedAssets } from "@/lib/workspace";
 
 export const runtime = "nodejs";
 
@@ -24,16 +25,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const s = bookStructure(book);
   const chs = getChapters(id);
   const zip = new JSZip();
-  const pad = chs.length >= 100 ? 3 : 2;
-  const used = new Set<string>();
-  for (const c of chs) {
-    const meta = [c.part ? `part: ${c.part}` : "", s.volumes > 1 ? `volume: ${c.volume}` : "", c.role !== "body" ? `role: ${c.role}` : ""].filter(Boolean);
-    const head = meta.length ? `---\n${meta.join("\n")}\n---\n` : "";
-    zip.file(`${String(c.idx + 1).padStart(pad, "0")}-${safe(c.title)}.md`, `${head}# ${c.title}\n\n${c.contentMd}\n`);
-    for (const m of c.contentMd.matchAll(/\]\(assets\/([^)\s]+)\)/g)) used.add(decodeURIComponent(m[1]));
-  }
+  for (const f of chapterFiles(book, chs)) zip.file(f.name, f.content);
   const dir = path.resolve(bookDir(id), "assets");
-  for (const name of used) {
+  for (const name of usedAssets(chs)) {
     const f = path.resolve(dir, name);
     if (path.dirname(f) === dir && fs.existsSync(f)) zip.file(`assets/${name}`, fs.readFileSync(f));
   }

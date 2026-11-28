@@ -52,6 +52,6 @@ export async function POST(req: Request) {
     publisher: String(body.publisher ?? "").trim(),
     coverTemplate: BOOK_TYPES[type].coverTemplate,
   });
-  queueOutline(book.id);
+  queueOutline(book.id, { thenWrite: body.quick === true });
   return Response.json({ id: book.id });
 }

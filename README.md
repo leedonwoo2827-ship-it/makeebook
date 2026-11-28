@@ -1,5 +1,7 @@
 # makeebook — 원고를 출판 수준 전자책으로 (로컬 v2 + 호스팅 준비)
 
+**회사 사람 누구나 글을 쓰고 책으로 출판하도록 돕는 도구.** 한 줄 아이디어에서 AI와 함께 원고를 쓰고(뿌리 → 집필 → 다듬기·탈고 → 교정·교열), 완성 원고를 조판해 전자책·인쇄용 파일로 만든다.
+
 원고(MD·TXT·HTML·DOCX·HWPX·PDF)를 넣으면 **자동 조판**해서 **교보문고 퍼플 · Apple Books · Google Play Books**에 올릴 파일 묶음을 만든다. 로컬 버전에서는 Claude Code·Codex CLI(구독)로 **앱 안에서 직접 집필**할 수도 있다(짧은 책 ~ 300~400쪽 단행본).
 
 결과물 (store-package.zip):
@@ -33,7 +35,15 @@ AI 집필을 쓰려면 아래 중 하나 이상에 로그인되어 있어야 한
 
 ## 사용 흐름
 
-### A. 원고 가져오기 (주 사용법)
+첫 화면에서 세 가지로 시작한다.
+
+| 시작 방법 | 이럴 때 | 흐름 |
+|---|---|---|
+| **한 줄로 바로** (맨 위 입력창) | 아이디어만 있을 때 | 주제 한 줄 + 책 종류 + 짧은 책/단행본 → AI가 설정집·목차를 짜고 본문까지 끝까지 쓴다. 다 되면 다듬기부터 이어 간다 |
+| **원고 가져오기** | 이미 쓴 원고가 있을 때 | 아래 A |
+| **AI로 새 책 (직접 설계)** | 구조·문체를 직접 잡고 싶을 때 | 아래 B·C (뿌리를 확인·수정한 뒤 쓴다) |
+
+### A. 원고 가져오기
 1. **원고 가져오기**: 파일을 끌어다 놓기 (여러 개 가능, 파일 이름 순서 = 장 순서, ZIP으로 원고+그림 폴더도 가능)
    - MD·HTML·DOCX·HWPX: 제목 수준·표·그림·박스를 그대로 옮긴다
    - PDF(글자 PDF, 베타): 글자 크기·위치로 제목·문단·박스·그림을 복원, 책갈피가 있으면 장 구분에 쓴다. 스캔 PDF는 안 된다
@@ -59,12 +69,82 @@ AI 집필을 쓰려면 아래 중 하나 이상에 로그인되어 있어야 한
 - **모양 교정**: AI 없이 판 깨짐 점검 (없는 그림·캡션, 글꼴에 없는 이모지, 숨은 문자, 닫히지 않은 상자, 제목 단계, 넓은 표, undefined 찌꺼기)
 - **원고 확정** 뒤에는 본문을 고칠 수 없다 (교열 탭의 "확정 풀기"로 다시 연다)
 
-#### n차 탈고는 장별 md 파일로
-원고는 DB(`data/makeebook.db`)에 장 단위로 저장되고, 장별 md 파일은 따로 두지 않는다. 여러 번 고쳐 가며 탈고할 때는 이렇게 돌린다:
-1. 집필 탭(또는 모양 교정 탭)의 **원고 내려받기 (zip)** → `01-장제목.md`, `02-…`, `assets/`(그림), `점검목록.md`(남은 지적)
-2. 에디터나 외부 AI(Claude·Codex 데스크톱)로 md를 고친다. 파일 이름 앞 번호와 `## 절제목`은 그대로 둔다
-3. 고친 md(또는 zip째)를 **원고 파일로 바꾸기**로 넣는다 → 바뀌는 장과 글자 수를 먼저 보여 주고, 확인하면 적용(절 구분도 맞춰진다)
-4. 다듬기 탭에서 다시 점검 → 1~3 반복 → 만족하면 **탈고하기** (그 시점이 동결본으로 남는다)
+## 워크스페이스 — 책마다 md 폴더
+
+원고의 원본은 DB(`data/makeebook.db`)지만, 사람이 열어 볼 수 있게 책마다 폴더를 자동으로 만들어 둔다. 원고가 바뀔 때마다 몇 초 뒤 다시 쓴다.
+
+```
+workspace/
+  README.md
+  보고서 잘 쓰는 법__a1B2c3D4/      ← 제목__책id (제목을 바꾸면 폴더 이름도 바뀐다)
+    00-설정집.md
+    00-목차.md
+    01-왜 보고서인가.md               ← 장(화)마다 md 하나, 맨 위 "# 장 제목", 절은 "## 절 제목"
+    02-구조 잡기.md
+    assets/                            ← 그림
+    book.html                          ← 모든 장을 모은 뷰어 (브라우저로 열기)
+    내보내기/                          ← 마지막으로 내보낸 EPUB·PDF·표지
+    00-동기화-알림.md                  ← 손으로 고친 파일이 있을 때만
+```
+
+- 집필 탭의 **워크스페이스 폴더 열기**로 탐색기에서 바로 연다
+- **`workspace/`는 git에 올리지 않는다** (`.gitignore`). 회사 원고가 저장소에 섞이지 않게
+- 폴더 위치를 바꾸려면 환경 변수 `MAKEEBOOK_WORKSPACE_DIR`
+
+#### 구성안(설정집·목차)도 주고받기
+뿌리 탭의 **구성안 주고받기**:
+- **구성안 복사**: 설정집·권 줄기·목차·절을 md 한 덩어리로 복사한다 (`=== 설정집 ===`, `=== 목차 ===`, 장은 `### 1. 장 제목`, 절은 `- 절 제목: 계획`)
+- 외부 AI("이 구성안에서 3장을 둘로 나눠 줘")나 메모장으로 고친 뒤 **고친 구성안 붙여넣기** → 바뀌는 것(제목·새 장·빠지는 장·계획 변경)을 먼저 보여 주고 **반영**
+- 워크스페이스의 `00-설정집.md`·`00-목차.md`도 같은 형식이라, 고친 뒤 **워크스페이스에서 읽기**로 넣는다
+- 장 번호가 곧 그 장이다. 번호를 그대로 두면 이미 쓴 본문이 따라가고, 번호를 빼면 그 장(본문 포함)이 빠진다
+
+연재의 **다음 전개 고르기**도 같다: **추천 프롬프트 복사**로 외부 AI에게 후보를 받아, "제목: … 계획: …"을 **직접 적기** 칸에 통째로 붙여 넣으면 된다.
+
+#### n차 탈고는 여기서
+1. 워크스페이스의 md를 VS Code·메모장·외부 AI(Claude·Codex 데스크톱)로 고친다. 파일 이름 앞 번호와 `## 절제목`은 그대로 둔다
+2. 집필 탭의 **워크스페이스에서 다시 읽기** → 바뀌는 장과 글자 수를 먼저 보여 주고, 확인하면 원고에 넣는다 (절 구분도 맞춰진다)
+3. 다듬기 탭에서 다시 점검 → 1~2 반복 → 만족하면 **탈고하기** (그 시점이 동결본으로 남는다)
+
+손으로 고친 md는 앱이 덮어쓰지 않는다. 그 사이 앱에서도 같은 장을 바꿨다면 `00-동기화-알림.md`에 적어 두니, 다시 읽기로 넣을지 파일을 지워 앱 내용으로 되돌릴지 고른다.
+다른 PC에서 고칠 때는 **원고 내려받기 (zip)** → 고치기 → **원고 파일로 바꾸기**로 같은 일을 한다 (zip에는 남은 지적 `점검목록.md`도 들어 있다).
+
+## md를 모아 직접 HTML·뷰어 만들기
+
+워크스페이스의 md만 있으면 makeebook 없이도 책을 HTML로 볼 수 있다. 쉬운 것부터:
+
+**1) 그냥 열기** — `book.html`을 더블클릭. 왼쪽 목차, 오른쪽 본문인 한 장짜리 뷰어다. 인쇄(Ctrl+P)하면 목차 없이 본문만 나온다.
+
+**2) VS Code 미리보기** — 폴더를 VS Code로 열고 md 파일에서 `Ctrl+Shift+V`. 고치면서 바로 본다.
+
+**3) Pandoc으로 HTML·EPUB·Word** — [pandoc](https://pandoc.org) 설치 후 책 폴더에서:
+```powershell
+# 장 파일만 번호 순서대로 모아 목차 있는 HTML 한 장으로
+pandoc (Get-ChildItem [0-9][0-9]-*.md | Where-Object Name -notlike "00-*" | Sort-Object Name) -s --toc --metadata title="내 책" -o 내책.html
+# 같은 파일로 EPUB, Word도
+pandoc (Get-ChildItem [0-9][0-9]-*.md | Where-Object Name -notlike "00-*" | Sort-Object Name) --toc --metadata title="내 책" -o 내책.epub
+pandoc (Get-ChildItem [0-9][0-9]-*.md | Where-Object Name -notlike "00-*" | Sort-Object Name) -o 내책.docx
+```
+(:::tip 같은 makeebook 상자는 pandoc에서는 일반 문단으로 나온다)
+
+**4) 웹 뷰어 사이트 (docsify)** — 장 파일을 왼쪽 메뉴로 넘겨 보는 문서 사이트. 책 폴더에 `index.html`을 만든다:
+```html
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>내 책</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4/lib/themes/vue.css"></head>
+<body><div id="app"></div>
+<script>window.$docsify = { name: "내 책", loadSidebar: true, subMaxLevel: 2 };</script>
+<script src="https://cdn.jsdelivr.net/npm/docsify@4"></script></body></html>
+```
+같은 폴더에 `README.md`(첫 화면)와 `_sidebar.md`(메뉴: `- [1장](01-장제목.md)` 줄을 장마다)를 두고 `npx serve` → 브라우저에서 연다. 사내 공유 폴더나 GitHub Pages에 올리면 그대로 사이트가 된다.
+
+**5) 직접 짜기 (Node)** — 이 저장소에 있는 `marked`로 몇 줄이면 된다:
+```js
+// make-html.mjs — 책 폴더에서: node make-html.mjs
+import fs from "node:fs";
+import { marked } from "marked";
+const files = fs.readdirSync(".").filter((f) => /^\d{2,3}-.+\.md$/.test(f) && !f.startsWith("00-")).sort();
+const body = files.map((f) => `<section>${marked.parse(fs.readFileSync(f, "utf8"))}</section>`).join("\n");
+fs.writeFileSync("my-book.html", `<!doctype html><meta charset="utf-8"><title>내 책</title><body style="max-width:720px;margin:auto;line-height:1.8">${body}</body>`);
+```
 
 ## makeebook 원고 형식 (MMD)
 일반 마크다운 + 아래 확장. 자세한 규칙은 `src/lib/mmd/guide.ts`.

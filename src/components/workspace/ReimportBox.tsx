@@ -14,6 +14,7 @@ export function ReimportBox({
   onData,
   toast,
   hint,
+  workspace,
 }: {
   bookId: string;
   unit: string;
@@ -21,18 +22,26 @@ export function ReimportBox({
   onData: (d: BookPayload) => void;
   toast: (m: string, err?: boolean) => void;
   hint?: string;
+  /** 이 PC의 워크스페이스 폴더 경로 (있으면 폴더에서 다시 읽기 버튼) */
+  workspace?: string | null;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [preview, setPreview] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fromWs, setFromWs] = useState(false);
 
-  async function send(list: File[], dry: boolean) {
+  async function send(list: File[] | "workspace", dry: boolean) {
     setBusy(true);
     try {
-      const fd = new FormData();
-      for (const f of list) fd.append("files", f, f.name);
-      const res = await fetch(`/api/books/${bookId}/reimport${dry ? "?preview=1" : ""}`, { method: "POST", body: fd });
+      let res: Response;
+      if (list === "workspace") {
+        res = await fetch(`/api/books/${bookId}/workspace`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pull", preview: dry }) });
+      } else {
+        const fd = new FormData();
+        for (const f of list) fd.append("files", f, f.name);
+        res = await fetch(`/api/books/${bookId}/reimport${dry ? "?preview=1" : ""}`, { method: "POST", body: fd });
+      }
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "실패");
       const r = body.reimport as Result;
@@ -43,6 +52,7 @@ export function ReimportBox({
         onData(body);
         setPreview(null);
         setFiles([]);
+        setFromWs(false);
         toast(`${r.replaced.length}개 ${unit}을 바꿨습니다`);
       }
     } catch (e) {
@@ -69,9 +79,15 @@ export function ReimportBox({
           const list = e.target.files ? [...e.target.files] : [];
           if (!list.length) return;
           setFiles(list);
+          setFromWs(false);
           void send(list, true);
         }}
       />
+      {workspace && (
+        <button className="btn btn-ghost btn-sm w-full" disabled={busy || locked} onClick={() => { setFromWs(true); void send("workspace", true); }}>
+          워크스페이스에서 다시 읽기
+        </button>
+      )}
       <p className="text-[11.5px] leading-snug text-muted">{hint ?? `"01-${unit}제목.md" 파일(또는 zip)을 넣으면 번호(또는 제목)가 맞는 ${unit}을 바꿉니다. 바꾸기 전에 무엇이 바뀌는지 먼저 보여 줍니다.`}</p>
       {preview && (
         <div className="space-y-2 rounded-lg border border-line bg-bg p-3 text-[12.5px]">
@@ -91,10 +107,10 @@ export function ReimportBox({
           {preview.skipped.length > 0 && <p className="text-[var(--err)]">맞는 {unit} 없음: {preview.skipped.slice(0, 3).join(" · ")}</p>}
           {preview.warnings.length > 0 && <p className="text-muted">{preview.warnings.slice(0, 3).join(" · ")}</p>}
           <div className="flex gap-2">
-            <button className="btn btn-primary btn-sm flex-1" disabled={busy || !changed.length} onClick={() => send(files, false)}>
+            <button className="btn btn-primary btn-sm flex-1" disabled={busy || !changed.length} onClick={() => send(fromWs ? "workspace" : files, false)}>
               바꾸기
             </button>
-            <button className="btn btn-ghost btn-sm" onClick={() => { setPreview(null); setFiles([]); }}>취소</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setPreview(null); setFiles([]); setFromWs(false); }}>취소</button>
           </div>
         </div>
       )}
