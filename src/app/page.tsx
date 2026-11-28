@@ -60,7 +60,7 @@ export default function Home() {
             ) : (
               <Link href="/import" className="btn btn-primary btn-lg">원고 가져오기</Link>
             )}
-            {!hosted && <Link href="/new" className="btn btn-outline btn-lg">AI로 새 책 쓰기</Link>}
+            {me?.ai && <Link href="/new" className="btn btn-outline btn-lg">AI로 새 책 쓰기</Link>}
             <Link href="/guide" className="btn btn-ghost btn-lg">출간 가이드</Link>
           </div>
         </div>

@@ -21,6 +21,12 @@ npm run setup      # Chromium(조판·표지·PDF 읽기) + tools/ 에 포터블
 npm run dev        # http://localhost:3210
 ```
 
+**회사 사람들과 같이 보기:** `lan-run.bat` → 창에 뜬 주소(예: `http://192.168.x.x:3300`)를 같은 네트워크의 동료에게 알려 준다.
+- run.bat(3210)과 따로 포트 3300에서 돈다. 처음 한 번은 빌드에 1분쯤 걸리고, 방화벽 허용을 묻는 관리자 창이 뜬다
+- 다른 PC에서는 보기·가져오기·조판·내보내기만 된다. AI 집필·책 삭제는 이 PC에서만 (구독 계정은 개인용)
+- 비밀번호를 걸려면 `lan-run.bat`의 `set LAN_PASSWORD=` 뒤에 값을 넣는다 (아이디 칸은 아무거나)
+- 코드를 고친 뒤에는 `lan-run.bat rebuild`
+
 AI 집필을 쓰려면 아래 중 하나 이상에 로그인되어 있어야 한다 (가져오기·조판만 쓸 때는 필요 없음)
 - Claude Code: `claude` 실행 후 로그인 (Pro/Max 구독)
 - Codex CLI: `codex login` (ChatGPT 구독)

@@ -176,9 +176,9 @@ export default function Workspace() {
               목차 다시 만들기
             </button>
           ) : null}
-          <button className={`btn btn-sm ${confirmDelete ? "btn-danger" : "btn-ghost"}`} disabled={working} onClick={remove} onBlur={() => setConfirmDelete(false)}>
+          {!me?.remote && <button className={`btn btn-sm ${confirmDelete ? "btn-danger" : "btn-ghost"}`} disabled={working} onClick={remove} onBlur={() => setConfirmDelete(false)}>
             {confirmDelete ? "한 번 더 누르면 삭제" : "책 삭제"}
-          </button>
+          </button>}
         </div>
       </section>
 

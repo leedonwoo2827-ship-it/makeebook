@@ -68,7 +68,7 @@ export default function NewBook() {
     }
   }
 
-  if (me?.mode === "hosted") {
+  if (me && !me.ai) {
     return (
       <div className="card mx-auto max-w-lg p-10 text-center">
         <p className="text-[16px] font-bold text-ink">이 서비스는 원고를 조판하는 서비스입니다</p>
