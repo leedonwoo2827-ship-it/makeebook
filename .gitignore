@@ -58,3 +58,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# 게시판 공유용 최종 파일 (올리지 않음)
+/_output/
