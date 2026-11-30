@@ -1,8 +1,12 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 export const ROOT = process.cwd();
-export const DATA_DIR = process.env.MAKEEBOOK_DATA_DIR ?? path.join(ROOT, "data");
+/** 샘플(보기 전용) 사이트: DEMO_MODE=1 이거나 Vercel에 올렸을 때. 고치기·AI·내보내기를 막고 demo/ 샘플 책을 보여 준다 */
+export const DEMO = process.env.DEMO_MODE === "1" || process.env.VERCEL === "1";
+/** 샘플 사이트는 쓰기 가능한 임시 폴더에 샘플 책을 깐다 (Vercel은 /tmp만 쓸 수 있다) */
+export const DATA_DIR = process.env.MAKEEBOOK_DATA_DIR ?? (DEMO ? path.join(os.tmpdir(), "makeebook-demo") : path.join(ROOT, "data"));
 export const TOOLS_DIR = path.join(ROOT, "tools");
 
 export function ensureDir(dir: string) {

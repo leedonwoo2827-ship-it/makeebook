@@ -18,6 +18,10 @@ export function isLocalHost(host: string | null) {
 }
 
 export function middleware(req: NextRequest) {
+  // 샘플 사이트(Vercel): 둘러보기만. 바꾸는 요청은 모두 막는다
+  if ((process.env.DEMO_MODE === "1" || process.env.VERCEL === "1") && req.nextUrl.pathname.startsWith("/api/") && !["GET", "HEAD"].includes(req.method)) {
+    return NextResponse.json({ error: "샘플 사이트에서는 둘러보기만 할 수 있습니다. 직접 써 보려면 GitHub에서 받아 설치하세요." }, { status: 403 });
+  }
   if (process.env.LAN_MODE !== "1") return NextResponse.next();
 
   const pw = process.env.LAN_PASSWORD;

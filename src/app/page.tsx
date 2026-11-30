@@ -45,7 +45,7 @@ export default function Home() {
 
   return (
     <div className="space-y-8">
-      {!hosted && <QuickStart canAi={!!me?.ai} providers={providers} imageOk={imageOk} />}
+      {!hosted && <QuickStart canAi={!!me?.ai} providers={providers} imageOk={imageOk} demo={!!me?.demo} />}
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col p-6">

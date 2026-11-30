@@ -14,6 +14,8 @@
 
 ## 실행 (로컬)
 
+**준비물:** [Node.js](https://nodejs.org) 20 이상 (LTS 설치 파일 더블클릭). [GitHub](https://github.com/leedonwoo2827-ship-it/makeebook)에서 초록색 **Code → Download ZIP**으로 받아 압축을 푼다.
+
 **더블클릭:** 처음 한 번 `setup.bat`(설치) → 이후 `run.bat`(실행, 브라우저 자동으로 열림). `run.bat`만 눌러도 설치가 안 되어 있으면 `setup.bat`부터 진행한다.
 
 **명령어:**
@@ -155,6 +157,14 @@ const files = fs.readdirSync(".").filter((f) => /^\d{2,3}-.+\.md$/.test(f) && !f
 const body = files.map((f) => `<section>${marked.parse(fs.readFileSync(f, "utf8"))}</section>`).join("\n");
 fs.writeFileSync("my-book.html", `<!doctype html><meta charset="utf-8"><title>내 책</title><body style="max-width:720px;margin:auto;line-height:1.8">${body}</body>`);
 ```
+
+## 샘플 사이트 (Vercel, 보기 전용)
+
+설치 전에 "어떤 화면인지" 보여 주는 용도다. Vercel에서 이 GitHub 저장소를 **Import**만 하면 된다 (설정·환경 변수 없음).
+
+- Vercel 위에서는 자동으로 **샘플 모드**가 된다 (`VERCEL=1`, 로컬에서 보려면 `DEMO_MODE=1`)
+- `demo/`의 샘플 책을 서버 임시 폴더에 깔아 보여 준다. 고치기·AI 집필·그림·내보내기 요청은 모두 막고, 화면 위에 "GitHub에서 받아 설치하세요" 안내를 띄운다
+- 샘플 책 바꾸기: 로컬에서 책을 만든 뒤 `npx tsx scripts/demo-export.mts`(모든 책) 또는 `… demo-export.mts 책id 책id` → `demo/`가 바뀐다 → 커밋·푸시하면 Vercel이 다시 배포한다. **`demo/`는 공개되니 올려도 되는 책만 고른다**
 
 ## makeebook 원고 형식 (MMD)
 일반 마크다운 + 아래 확장. 자세한 규칙은 `src/lib/mmd/guide.ts`.

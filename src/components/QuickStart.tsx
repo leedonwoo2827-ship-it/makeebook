@@ -23,7 +23,7 @@ const EXAMPLES = [
 type Provider = { id: string; ok: boolean };
 
 /** 첫 화면: 한 줄만 쓰면 뿌리(설정집·목차)부터 본문까지 알아서 쓴다 */
-export function QuickStart({ canAi, providers, imageOk }: { canAi: boolean; providers: Provider[] | null; imageOk: boolean }) {
+export function QuickStart({ canAi, providers, imageOk, demo }: { canAi: boolean; providers: Provider[] | null; imageOk: boolean; demo?: boolean }) {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [type, setType] = useState("practical");
@@ -83,7 +83,7 @@ export function QuickStart({ canAi, providers, imageOk }: { canAi: boolean; prov
         <textarea
           ref={ref}
           className="block h-32 w-full resize-none rounded-2xl bg-transparent px-5 pb-14 pt-4 text-[16px] text-ink outline-none placeholder:text-muted/70"
-          placeholder={canAi ? "예: 사내 강사를 위한 30분 강의 설계법" : "AI 집필은 makeebook을 켠 PC에서만 됩니다"}
+          placeholder={canAi ? "예: 사내 강사를 위한 30분 강의 설계법" : demo ? "샘플 사이트에서는 쓸 수 없습니다 — 아래 '내 책'의 샘플을 둘러보세요" : "AI 집필은 makeebook을 켠 PC에서만 됩니다"}
           value={topic}
           disabled={!canAi || busy}
           maxLength={1000}

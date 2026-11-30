@@ -12,6 +12,8 @@ export interface Me {
   lan?: boolean;
   /** 이 PC가 아닌 곳에서 보는 중 */
   remote?: boolean;
+  /** 샘플(보기 전용) 사이트 */
+  demo?: boolean;
   user: { email: string; name: string; credits: number; isAdmin: boolean } | null;
 }
 
@@ -47,7 +49,7 @@ export function AccountMenu() {
     return (
       <>
         <span className="pill pill-gold ml-auto hidden md:inline-flex">
-          {me.remote ? "회사 공유 보기 · AI 집필은 본체 PC에서" : me.lan ? "회사 네트워크 공유 중" : "로컬 내부용 · 구독 AI 사용"}
+          {me.demo ? "샘플 · 보기 전용" : me.remote ? "회사 공유 보기 · AI 집필은 본체 PC에서" : me.lan ? "회사 네트워크 공유 중" : "로컬 내부용 · 구독 AI 사용"}
         </span>
         <Link href="/import" className="btn btn-primary btn-sm">+ 원고 가져오기</Link>
       </>

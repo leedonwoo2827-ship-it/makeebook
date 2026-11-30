@@ -45,6 +45,7 @@ function loadAuth(): Auth {
 /** 그림을 그릴 수 있는 상태인지 (토큰 파일이 있는지) */
 export function codexImageStatus(): { ok: boolean; detail: string } {
   if (process.env.APP_MODE === "hosted") return { ok: false, detail: "호스팅에서는 쓰지 않습니다" };
+  if (process.env.DEMO_MODE === "1" || process.env.VERCEL === "1") return { ok: false, detail: "샘플 사이트에서는 그리지 않습니다" };
   try {
     const a = loadAuth();
     return a.tokens?.access_token ? { ok: true, detail: "Codex 로그인으로 그림 생성" } : { ok: false, detail: "codex login 필요" };

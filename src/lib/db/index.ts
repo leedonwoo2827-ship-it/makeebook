@@ -1,7 +1,8 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import path from "node:path";
-import { DATA_DIR, ensureDir } from "../paths";
+import fs from "node:fs";
+import { DATA_DIR, DEMO, ROOT, ensureDir } from "../paths";
 import * as schema from "./schema";
 
 // 로컬 MVP는 마이그레이션 도구 대신 시작할 때 테이블을 만든다.
@@ -135,6 +136,25 @@ function migrate(sqlite: Database.Database) {
   sqlite.exec("CREATE INDEX IF NOT EXISTS books_owner ON books(owner_id)");
 }
 
+/** 샘플 사이트: 빈 DB면 demo/seed.json의 책·장·제안·작업 기록과 demo/books/의 그림을 깐다 */
+function seedDemo(sqlite: Database.Database) {
+  const n = (sqlite.prepare("SELECT COUNT(*) AS n FROM books").get() as { n: number }).n;
+  const seed = path.join(ROOT, "demo", "seed.json");
+  if (n > 0 || !fs.existsSync(seed)) return;
+  const data = JSON.parse(fs.readFileSync(seed, "utf8")) as Record<string, Record<string, unknown>[]>;
+  sqlite.transaction(() => {
+    for (const table of ["books", "chapters", "edits", "jobs"]) {
+      const cols = new Set((sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+      for (const row of data[table] ?? []) {
+        const keys = Object.keys(row).filter((k) => cols.has(k));
+        sqlite.prepare(`INSERT OR IGNORE INTO ${table} (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`).run(...keys.map((k) => row[k] as never));
+      }
+    }
+  })();
+  const src = path.join(ROOT, "demo", "books");
+  if (fs.existsSync(src)) fs.cpSync(src, path.join(DATA_DIR, "books"), { recursive: true });
+}
+
 type DB = BetterSQLite3Database<typeof schema>;
 const g = globalThis as unknown as { __makeebookDb?: DB };
 
@@ -144,6 +164,7 @@ function open(): DB {
   sqlite.pragma("journal_mode = WAL");
   sqlite.exec(DDL);
   migrate(sqlite);
+  if (DEMO) seedDemo(sqlite);
   // 서버가 생성 도중 꺼졌다면 "진행 중"으로 남은 작업을 정리한다 (작업 큐는 메모리에 있으므로 재시작 시 사라진다)
   if (process.env.NEXT_PHASE === "phase-production-build") return drizzle(sqlite, { schema });
   // 작업 큐를 돌리는 프로세스(pipeline_pid)가 아직 살아 있으면 정리하지 않는다.

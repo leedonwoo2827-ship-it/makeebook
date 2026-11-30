@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AccountMenu, ModeFooter, ModeNav } from "@/components/me";
 import "pretendard/dist/web/static/pretendard.css";
 import "./globals.css";
+import { DEMO } from "@/lib/paths";
 
 export const metadata: Metadata = {
   title: "makeebook — 원고를 출판 수준 전자책으로",
@@ -30,6 +31,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <AccountMenu />
           </div>
         </header>
+        {DEMO && (
+          <div className="border-b border-gold/30 bg-gold-soft/70 px-5 py-2 text-center text-[13px] text-gold-ink">
+            <b>샘플 사이트</b> — 만들어 둔 책을 둘러볼 수만 있습니다. 직접 쓰고 조판하려면{" "}
+            <a className="font-bold underline" href="https://github.com/leedonwoo2827-ship-it/makeebook" target="_blank" rel="noreferrer">
+              GitHub에서 받아
+            </a>{" "}
+            내 PC에 설치하세요.
+          </div>
+        )}
         <main className="mx-auto max-w-6xl px-5 py-8">{children}</main>
         <footer className="border-t border-line py-6 text-center text-[12.5px] text-muted">
           <ModeFooter />

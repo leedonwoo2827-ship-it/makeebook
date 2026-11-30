@@ -1,4 +1,5 @@
 import { HOSTED, currentUser } from "@/lib/auth";
+import { DEMO } from "@/lib/paths";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,7 @@ function isLocalHost(host: string | null) {
 
 /** 화면이 모드(local/hosted)와 로그인 상태를 알기 위한 정보 */
 export async function GET(req: Request) {
+  if (DEMO) return Response.json({ mode: "local", user: null, ai: false, metadataAi: false, signup: false, demo: true });
   if (!HOSTED) {
     // 회사 네트워크 공유 중 다른 PC에서 보면 AI 집필 버튼을 숨긴다
     const remote = process.env.LAN_MODE === "1" && !isLocalHost(req.headers.get("host"));

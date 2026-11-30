@@ -14,13 +14,13 @@ import path from "node:path";
 import type { Book, Chapter } from "./db/schema";
 import { getBook, getChapters } from "./books";
 import { mdToXhtml, escapeXml } from "./export/markdown";
-import { ROOT, bookDir } from "./paths";
+import { DEMO, ROOT, bookDir } from "./paths";
 import { bookStructure, parseVolumes } from "./structure";
 import { planToMd } from "./outlineMd";
 import { parseSections } from "./sections";
 
 export const WORKSPACE_ROOT = process.env.MAKEEBOOK_WORKSPACE_DIR ?? path.join(ROOT, "workspace");
-const ENABLED = process.env.APP_MODE !== "hosted" && process.env.NEXT_PHASE !== "phase-production-build";
+const ENABLED = process.env.APP_MODE !== "hosted" && !DEMO && process.env.NEXT_PHASE !== "phase-production-build";
 
 const safe = (s: string) => s.replace(/[\\/:*?"<>|\n\r\t]/g, " ").replace(/\s+/g, " ").trim().slice(0, 50) || "제목없음";
 const sha = (s: string | Buffer) => crypto.createHash("sha1").update(s).digest("hex");
