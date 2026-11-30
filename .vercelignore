@@ -1,15 +1,17 @@
 # 이 PC에서 vercel 로 올릴 때 빼는 것 (회사 원고·사내 문서·도구·빌드 결과)
-data/
-data-*/
-workspace/
-_assets/
-_context/
-tools/
-backups/
-scripts/tmp/
-.next/
-.next-*/
-node_modules/
-.env
+# 맨 앞 / 는 "프로젝트 맨 위 폴더만" — 빼면 src/components/workspace 까지 빠진다
+/data/
+/data-*/
+/workspace/
+/_assets/
+/_context/
+/tools/
+/backups/
+/scripts/tmp/
+/.next/
+/.next-*/
+/node_modules/
+/.vercel/
+.env*
 *.tsbuildinfo
-next-env.d.ts
+/next-env.d.ts

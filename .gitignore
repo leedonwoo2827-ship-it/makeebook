@@ -55,3 +55,6 @@ next-env.d.ts
 
 # 책별 워크스페이스 폴더 (장별 md·뷰어·내보낸 파일, 올리지 않음)
 /workspace/
+
+.vercel
+.env*
