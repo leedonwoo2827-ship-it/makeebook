@@ -1,0 +1,15 @@
+# 이 PC에서 vercel 로 올릴 때 빼는 것 (회사 원고·사내 문서·도구·빌드 결과)
+data/
+data-*/
+workspace/
+_assets/
+_context/
+tools/
+backups/
+scripts/tmp/
+.next/
+.next-*/
+node_modules/
+.env
+*.tsbuildinfo
+next-env.d.ts
